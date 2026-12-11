@@ -4,7 +4,7 @@ Otto tappe, in ordine. Ogni tappa finisce con una verifica misurabile. Non si pa
 
 ## 1. Documentazione
 
-Questi sette file, riletti e corretti prima di scrivere codice, più il README di ogni cartella e `AGENTS.md` nella radice.
+Questi otto file (`VISIONE`, `DESIGN`, `STRUTTURA`, `FUNZIONI`, `BACKEND`, `PIATTAFORMA`, `APP_TELEFONO`, `ROADMAP`), riletti e corretti prima di scrivere codice, più il README di ogni cartella e `AGENTS.md` nella radice.
 
 **Fatto quando:** i documenti non si contraddicono; ogni misura di `DESIGN.md` è realizzabile; la configurazione copre ogni valore che cambia; i tre programmi hanno confini chiari; `AGENTS.md` contiene i comandi veri e i fatti misurati.
 
@@ -14,13 +14,13 @@ Solo il programma `tablet/`: tre schermate su tela 1280 × 800, scorrimento, vet
 
 **Fatto quando:** gira senza errori; lo scorrimento è fluido sul tablet vero; la sfocatura non viene calcolata nell'app; le misure si leggono a un braccio.
 
-## 3. Servizio della Pi con dati finti
+## 3. Backend nella VM con dati finti
 
-`pi/` compilato e avviato: server HTTP e WebSocket, orologio vero, stato finto per meteo e luci, configurazione letta da file, token di associazione.
+`backend/` compilato e avviato nella VM: server HTTP e WebSocket, orologio vero, stato finto per meteo e luci, configurazione letta da file, token di associazione.
 
-Prima la Pi va preparata: immagine Lite 32 bit scritta con Raspberry Pi Imager, hostname `lumenos`, Wi-Fi, SSH (passi in `PIATTAFORMA.md` 1.1). Poi l'eseguibile compilato sul Mac, installato con systemd, indirizzo `.150` prenotato nel router, mDNS `lumenos.local` attivo.
+Prima la VM va creata sul mini PC (Incus, Debian 13, passi in `PIATTAFORMA.md` 1.1) e si legge `uname -m` per sapere se compilare per `arm64` o per `x64`. Poi l'eseguibile, systemd, indirizzo `.150` prenotato nel router, mDNS `lumenos.local` attivo.
 
-**Fatto quando:** un client generico riceve lo stato ogni minuto; il file di configurazione mancante non fa cadere il servizio; avvio sotto 2 secondi; RAM sotto 80 MB; la Pi risponde a `lumenos.local` dopo un riavvio del router.
+**Fatto quando:** il primo `curl http://192.168.99.150:8080/salute` risponde; un client generico riceve lo stato a ogni cambio, e l'orologio allo scatto del minuto; il file di configurazione mancante non fa cadere il servizio; avvio sotto 1 secondo; RAM sotto 200 MB; il backend risponde a `lumenos.local` dopo un riavvio del router.
 
 ## 4. Meteo
 
@@ -38,20 +38,20 @@ Hue via bridge locale: gruppo più tre luci, stato ogni 10 secondi, coda dei com
 
 Il tablet ASUS P00C, in kiosk: APK `android-arm64` con Impeller spento, avvio da ADB, filtro HOME più ricevitore `BOOT_COMPLETED`, schermo sempre acceso, modalità immersiva, QR di collegamento, stato offline.
 
-**Fatto quando:** dopo 10 riavvii il tablet torna da solo sulla Home; le quattro impostazioni di sistema (`screen_off_timeout`, `policy_control`, `stay_on_while_plugged_in`, `keepScreenOn`) sono attive; con la Pi spenta mostra gli ultimi dati con la riga di stato; nessun frame oltre 40 ms; batteria stabile con il cavo collegato.
+**Fatto quando:** dopo 10 riavvii il tablet torna da solo sulla Home; le quattro impostazioni di sistema (`screen_off_timeout`, `policy_control`, `stay_on_while_plugged_in`, `keepScreenOn`) sono attive; con il backend spento mostra gli ultimi dati con la riga di stato; la luminosità cala e risale senza permessi di sistema; nessun frame oltre 40 ms; batteria stabile con l'alimentatore.
 
 ## 7. App del telefono
 
-Stato live, luci, aspetto, impostazioni, associazione, QR per il tablet, schermata "Pi non raggiungibile".
+Stato live, luci, aspetto, impostazioni, associazione, QR per il tablet, schermata "Backend non raggiungibile".
 
-**Fatto quando:** il telefono trova la Pi dopo un riavvio del router; cambiare sfondo aggiorna il tablet senza riavvio in meno di 5 secondi; con la Pi spenta i testi sono quelli previsti.
+**Fatto quando:** il telefono trova il backend dopo un riavvio del router; cambiare sfondo aggiorna il tablet senza riavvio in meno di 5 secondi; con il backend spento i testi sono quelli previsti.
 
 ## 8. Musica
 
-Libreria locale sulla Pi (`/opt/lumenos/musica/`), file serviti via HTTP, **riproduzione sul tablet** con `just_audio`, comandi dal telefono. La Pi non decodifica audio e non ha casse.
+Libreria locale nella VM (`/srv/lumenos/musica/`), file serviti via HTTP, **riproduzione sul tablet** con `just_audio`, comandi dal telefono, posizione riportata dal tablet con `POST /musica/posizione`. Il backend non decodifica audio.
 
 **Fatto quando:** il telefono avvia e mette in pausa un brano; il tablet mostra brano, artista e posizione senza perdere fluidità.
 
 ## Dopo
 
-Raccolte ma non pianificate: sensore di luce per la luminosità automatica, sveglia, scorciatoie del telefono, aggiornamento dei programmi dalla Pi. Non si iniziano finché le otto tappe non sono chiuse.
+Raccolte ma non pianificate: sensore di luce per la luminosità automatica, sveglia, scorciatoie del telefono, aggiornamento dei programmi dal backend. Non si iniziano finché le otto tappe non sono chiuse.

@@ -8,11 +8,11 @@ Misure su tela **1280 × 800**, in dp. Il tablet non ha impostazioni e non ha me
 
 | Zona | Posizione | Contenuto |
 | --- | --- | --- |
-| Sfondo | tutto lo schermo, strato 0 | PNG sfocato dalla Pi, parallasse 0.3× durante lo scorrimento |
+| Sfondo | tutto lo schermo, strato 0 | PNG sfocato dal backend, parallasse 0.3× durante lo scorrimento |
 | Intestazione | x 64, y 40 | nome schermata a 28, 40 %, tranne in Home dove è la data |
 | Corpo | fra 88 e 720 | contenuto sulla griglia |
 | Indicatore | centro in basso, y 744 | tre puntini: attivo = pillola 32 × 8, inattivo = cerchio 8, distanza 16 |
-| Riga di stato | a destra, x 1000–1216, y 40 | solo se la Pi non risponde: pallino + "Cervello non raggiungibile", 22 |
+| Riga di stato | a destra, x 1000–1216, y 40 | solo se il backend non risponde: pallino + "Cervello non raggiungibile", 22 |
 
 Regole comuni:
 
@@ -22,7 +22,7 @@ Regole comuni:
 - le barre di luminosità **non** si trascinano in orizzontale: si tocca il punto scelto;
 - nessun pulsante "indietro": si torna alla Home scorrendo;
 - dopo **120 s** senza tocchi lo schermo scende al 20 % di luminosità; il primo tocco lo riporta al 100 % e non esegue altro;
-- se la Pi non manda dati, restano gli ultimi ricevuti al 40 % con l'ora del ricevimento.
+- se il backend non manda dati, restano gli ultimi ricevuti al 40 % con l'ora del ricevimento.
 
 ## 1. Home
 
@@ -31,7 +31,7 @@ Regole comuni:
 | Ora `HH:mm` | x 64, dall'alto y 180, corpo 176 | niente |
 | Data ("giovedì 11 dicembre") | x 64, y 380, corpo 28, 64 % | niente |
 | Luogo ("Milano") | x 64, y 420, corpo 22, 40 % | niente |
-| Pannello meteo | x 716–1216, y 64–484 (500 × 420), raggio 40 | chiede alla Pi un aggiornamento immediato |
+| Pannello meteo | x 716–1216, y 64–484 (500 × 420), raggio 40 | chiede al backend un aggiornamento immediato |
 | Icona meteo | x 756, y 104, 96 × 96 | — |
 | Temperatura | x 756, y 220, corpo 120 | — |
 | Condizione ("Parzialmente nuvoloso") | x 756, y 356, corpo 28 | — |
@@ -59,9 +59,13 @@ Meteo vecchio: dati al 40 % e ora dell'ultimo aggiornamento al posto del vento. 
 | Nome e stato | x 168, corpo 28 | — |
 | Barra luminosità singola | x 900–1180, altezza 16 | tocca = imposta la luminosità di quella luce |
 
-Bridge non raggiungibile: pannello al 40 %, "Bridge non raggiungibile" al posto dello stato; i comandi vanno in coda sulla Pi (un tentativo ogni 5 s, massimo 3); se un comando fallisce la barra torna al valore precedente in 200 ms.
+Bridge non raggiungibile: pannello al 40 %, "Bridge non raggiungibile" al posto dello stato; i comandi vanno in coda nel backend (un tentativo ogni 5 s, massimo 3); se un comando fallisce la barra torna al valore precedente in 200 ms.
 
-Pi non raggiungibile: comandi disattivati, stato al 40 %, riga di stato in alto a destra.
+Backend non raggiungibile: comandi disattivati, stato al 40 %, riga di stato in alto a destra.
+
+## Luminosità
+
+Il tablet non cambia la luminosità di sistema: usa `screenBrightness` sulla propria finestra. Nessun permesso speciale. Il valore arriva dal backend come percentuale 10–100 %; l'attenuazione dopo 120 s porta la finestra al 20 % con dissolvenza di 600 ms, e il primo tocco la riporta al valore scelto senza eseguire altro.
 
 ## 3. Musica
 

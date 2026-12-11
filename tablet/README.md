@@ -12,16 +12,16 @@ App Flutter Android per il tablet ASUS P00C. Mostra solo l'interfaccia. Non ha i
 | Schermo | 1280 × 800 px, 160 dpi, 1 dp = 1 px, 59,99 Hz |
 | RAM | 2 GB |
 | Rete | Wi-Fi `CrystalNet`, IP `192.168.99.191` |
-| Collegamento | cavo USB al PC, sempre alimentato |
+| Alimentazione | alimentatore 5 V / 2 A; cavo USB al PC solo per installare |
 
 ## Responsabilità
 
 - disegnare le tre schermate: Home, Luci, Musica;
-- ricevere lo stato dalla Pi via WebSocket e mostrarlo;
-- mandare alla Pi solo comandi sulle luci e "aggiorna meteo";
-- scaricare e mettere in cache lo sfondo sfocato dalla Pi;
+- ricevere lo stato dal backend via WebSocket e mostrarlo;
+- mandare al backend solo comandi sulle luci, "aggiorna meteo" e la posizione del brano;
+- scaricare e mettere in cache lo sfondo sfocato dal backend;
 - restare in kiosk: schermo sempre acceso, modalità immersiva, avvio automatico;
-- mostrare con calma quando la Pi non risponde.
+- mostrare con calma quando il backend non risponde.
 
 ## Non fa
 
@@ -52,7 +52,8 @@ tablet/
 - Impeller **disattivato** con meta-data nel manifest: su Android 7 si usa Skia su OpenGL ES.
 - `minSdkVersion 24`, `targetSdkVersion 24`. Non alzare il target: Android 7 serve solo a questa app.
 - `android:screenOrientation="landscape"`, `android:keepScreenOn="true"`.
-- Una sola immagine di sfondo in memoria, 1280 × 800, già sfocata dalla Pi.
+- Una sola immagine di sfondo in memoria, 1280 × 800, già sfocata dal backend.
+- Luminosità con `screenBrightness` della finestra: nessun permesso `WRITE_SETTINGS`.
 
 ## Comandi
 

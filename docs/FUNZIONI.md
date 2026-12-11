@@ -1,29 +1,29 @@
 # Funzioni
 
-I moduli vivono **tutti sulla Pi**. Il tablet e il telefono non calcolano nulla: leggono lo stato e mandano comandi.
+I moduli vivono **tutti nel backend**. Il tablet e il telefono non calcolano nulla: leggono lo stato e mandano comandi.
 
 ## Dove sta cosa
 
 | Modulo | Programma | Chi lo può comandare |
 | --- | --- | --- |
-| orologio | Pi | nessuno, è di sola lettura |
-| meteo | Pi | tablet (solo "aggiorna ora") |
-| luci | Pi | tablet e telefono |
-| aspetto (sfondo, luminosità, movimento) | Pi | solo telefono |
-| impostazioni (coordinate, bridge, nomi) | Pi | solo telefono |
-| musica | Pi, previsto e vuoto | nessuno |
+| orologio | backend | nessuno, è di sola lettura |
+| meteo | backend | tablet (solo "aggiorna ora") |
+| luci | backend | tablet e telefono |
+| aspetto (sfondo, luminosità, movimento) | backend | solo telefono |
+| impostazioni (coordinate, bridge, nomi) | backend | solo telefono |
+| musica | backend + tablet | telefono (comandi), tablet (posizione) |
 
 ## 1. Orologio
 
 | Voce | Valore |
 | --- | --- |
-| Sorgente | ora di sistema della Pi, sincronizzata con NTP |
-| Fuso | `Europe/Rome`, impostato nel codice, non ereditato dalla Pi |
+| Sorgente | ora di sistema della VM, sincronizzata con NTP |
+| Fuso | `Europe/Rome`, impostato nel codice, non ereditato dal sistema (la VM resta in UTC) |
 | Formato | 24 ore, `HH:mm`; data in italiano ("giovedì 11 dicembre") |
 | Invio | allo scatto del minuto, poi ogni 60 s, a tutti i client collegati |
 | Costo | nessuna rete |
 
-Se l'ora della Pi è sbagliata, gli altri due mostrano comunque l'ora di Roma.
+Se l'ora della VM è sbagliata, gli altri due mostrano comunque l'ora di Roma.
 
 ## 2. Meteo
 
@@ -63,7 +63,7 @@ Alle misurazioni dell'11 dicembre **nessun bridge Hue era in rete**: `.3` e `.10
 Procedura quando il bridge è acceso:
 
 1. sul PC, `arp -an | grep -i '00:17:88'` (la MAC dei bridge Hue inizia così);
-2. in alternativa, la Pi prova ogni host della lista ARP su `GET /description.xml` e tiene quelli che rispondono con `<hue>...</hue>`;
+2. in alternativa, il backend prova ogni host della lista ARP su `GET /description.xml` e tiene quelli che rispondono con `<hue>...</hue>`;
 3. si scrive l'IP trovato in `luci.bridge_ip` dal telefono;
 4. si preme il tasto fisico del bridge e il telefono chiama `POST /api` con `{"devicetype":"lumenos"}`: la risposta contiene lo username da mettere in `luci.bridge_username`.
 
@@ -73,44 +73,44 @@ Consiglio di rete: prenotare anche il bridge nel router, così l'IP non cambia.
 
 | Voce | Valore | Chi |
 | --- | --- | --- |
-| Sfondo | PNG/JPEG, max 8 MB; la Pi lo ritaglia 16:10, lo ridimensiona a 1280 × 800, lo sfoca una volta e lo serve | telefono |
+| Sfondo | PNG/JPEG, max 8 MB; il backend lo ritaglia 16:10, lo ridimensiona a 1280 × 800, lo sfoca e lo serve | telefono |
 | Luminosità | 10–100 % | telefono |
 | Attenuazione dopo | 30–600 secondi | telefono |
 | Riduci movimento | on/off | telefono |
 
-La Pi avvisa subito il tablet: `aspetto` aggiornato via WebSocket, con l'URL della nuova immagine e un numero di versione. Il tablet scarica l'immagine una volta e la tiene in cache locale. Se il telefono cambia due volte in fretta, vince l'ultima versione.
+Il backend avvisa subito il tablet: `aspetto` aggiornato via WebSocket, con l'URL della nuova immagine e un numero di versione. Il tablet scarica l'immagine una volta e la tiene in cache locale. Se il telefono cambia due volte in fretta, vince l'ultima versione.
 
 Il rapporto dello schermo del tablet è 16:10 (1280 × 800): nel telefono il ritaglio mostra già questa forma, così l'utente vede cosa vedrà davvero.
 
 ## 5. Musica (previsto, vuoto)
 
-**Decisione definitiva: modo A.** La musica è locale sulla Pi, il suono esce dal tablet, il tablet legge il file via HTTP. La Pi è solo magazzino ed elenco. Niente MPD, niente Bluetooth, niente scheda audio, niente cloud.
+**Decisione definitiva: modo A.** La musica è locale nel backend, il suono esce dal tablet, il tablet legge il file via HTTP. Il backend è solo magazzino ed elenco. Niente MPD, niente Bluetooth, niente servizio di streaming, niente cloud.
 
-Perché A: la Pi 3B non deve decodificare audio (il suo punto debole), il brano si salta a un punto esatto, e il tablet ha già le casse nella stanza. Il Wi-Fi misurato è 65 Mbps: un MP3 da 320 kbps occupa il 5 % della banda.
+Perché A: il backend non deve decodificare audio, il brano si salta a un punto esatto, e il tablet ha già le casse nella stanza. Il Wi-Fi misurato è 65 Mbps: un MP3 da 320 kbps occupa il 5 % della banda.
 
 Conseguenze, vincolanti:
 
-- lo stato della riproduzione vive **sul tablet**: brano, posizione, pausa. Il tablet manda la posizione alla Pi ogni 5 secondi, così il telefono la vede;
+- lo stato della riproduzione vive **sul tablet**: brano, posizione, pausa. Il tablet manda la posizione al backend ogni 5 secondi con `POST /musica/posizione`, così il telefono la vede;
 - se il tablet si chiude o si spegne, la musica si ferma. È accettato;
-- i comandi del telefono sono `POST /musica/play`, `/musica/pausa`, `/musica/brano`; la Pi li inoltra al tablet via WebSocket;
+- i comandi del telefono sono `POST /musica/play`, `/musica/pausa`, `/musica/brano`; il backend li inoltra al tablet via WebSocket;
 - il file si serve con `Range` (HTTP 206), così il salto a un punto non ricarica il brano;
-- l'elenco si rigenera all'avvio della Pi, non a ogni richiesta.
+- l'elenco si rigenera all'avvio del backend e quando cambia il contenuto della cartella.
 
 | Voce | Valore |
 | --- | --- |
-| Libreria | `/opt/lumenos/musica/`, MP3 e FLAC, con `elenco.json` generato all'avvio. Su disco USB, non sulla SD |
-| Endpoint | `GET /musica/elenco`, `GET /musica/brano/{id}` (con `Range` per saltare a un punto) |
+| Libreria | `/srv/lumenos/musica/`, MP3 e FLAC, con `elenco.json` generato all'avvio. Sul disco dati della VM, non sul disco di sistema |
+| Endpoint | `GET /musica/elenco`, `GET /musica/brano/{id}` (con `Range`) |
 | Lettore | tablet, `just_audio` |
 | Comandi | play, pausa, avanti, indietro, volume 0–100, scelta della scaletta |
 | Stato | `stato.musica`: `brano`, `artista`, `in_riproduzione`, `posizione`, `durata` |
 
 Nella tappa attuale il modulo esiste come cartella con il solo stato `non_configurato`. La configurazione ha solo `"musica": {"attiva": false}`.
 
-Il tablet ASUS ha un jack da 3,5 mm: se le sue casse non bastano, si collega un altoparlante piccolo. Da decidere più avanti.
+I file li carica l'utente dal Mac con `rsync`, via SSH. Il tablet ASUS ha un jack da 3,5 mm: se le sue casse non bastano, si collega un altoparlante piccolo.
 
 ## 6. Configurazione
 
-Percorso sulla Pi: **`/opt/lumenos/config/config.json`**. Scritto **solo** dal telefono attraverso la Pi. La Pi lo legge all'avvio e dopo ogni scrittura.
+Percorso nella VM: **`/srv/lumenos/config/config.json`**. Scritto **solo** dal telefono attraverso il backend. Il backend lo legge all'avvio e dopo ogni scrittura.
 
 ```json
 {
@@ -151,14 +151,14 @@ Percorso sulla Pi: **`/opt/lumenos/config/config.json`**. Scritto **solo** dal t
 
 Regole:
 
-- file mancante o invalido: la Pi parte con valori vuoti, i moduli risultano "non configurati", niente crash;
+- file mancante o invalido: il backend parte con valori vuoti, i moduli risultano "non configurati", niente crash;
 - scrittura atomica (file temporaneo + rename): telefono e tablet possono leggere mentre si scrive;
-- i campi sconosciuti si ignorano, così un aggiornamento non rompe una Pi vecchia;
+- i campi sconosciuti si ignorano, così un aggiornamento non rompe una configurazione vecchia;
 - coordinate, IP e username del bridge stanno **solo** qui.
 
-## API della Pi
+## API del backend
 
-Base: `http://lumenos.local:8080` oppure `http://192.168.99.150:8080` (indirizzo prenotato nel router, vedi `PIATTAFORMA.md`). Autenticazione: intestazione `Authorization: Bearer <token>`. Il token nasce al primo avvio e sta in `config/segreto.txt`.
+Base: `http://lumenos.local:8080` oppure `http://192.168.99.150:8080` (indirizzo prenotato nel router, vedi `PIATTAFORMA.md`). Autenticazione: intestazione `Authorization: Bearer <token>`. Il token nasce al primo avvio e sta in `/srv/lumenos/config/segreto.txt`.
 
 ### Lettura e comandi (tablet e telefono)
 
@@ -168,10 +168,14 @@ Base: `http://lumenos.local:8080` oppure `http://192.168.99.150:8080` (indirizzo
 | `GET /stato` | tutto lo stato: ora, meteo, luci, aspetto, musica |
 | `GET /stato/aspetto` | solo aspetto, per il tablet |
 | `GET /sfondo?v=<n>` | PNG sfocato 1280 × 800, con `ETag` = versione |
-| `GET /stream` | WebSocket: la Pi manda lo stato a ogni cambio |
+| `GET /stream` | WebSocket: il backend manda lo stato a ogni cambio |
 | `POST /luci/gruppo` | `{"acceso": true, "luminosita": 40}` |
 | `POST /luci/{id}` | come sopra, per una luce |
 | `POST /meteo/aggiorna` | forza un aggiornamento |
+| `GET /musica/elenco` | elenco dei brani con id, titolo, artista, durata |
+| `GET /musica/brano/{id}` | file audio, con `Range` |
+| `POST /musica/play`, `POST /musica/pausa`, `POST /musica/brano` | comandi del telefono, inoltrati al tablet |
+| `POST /musica/posizione` | **solo tablet**: `{"id":"...","posizione":93,"in_riproduzione":true}` |
 
 ### Scrittura delle impostazioni (solo telefono)
 
@@ -180,10 +184,10 @@ Base: `http://lumenos.local:8080` oppure `http://192.168.99.150:8080` (indirizzo
 | `GET /config` | restituisce `config.json` |
 | `PUT /config` | sostituisce la configurazione, dopo la validazione |
 | `POST /sfondo` | immagine PNG/JPEG, max 8 MB; risposta con la nuova versione |
-| `POST /copia` | comando di prova: accende e spegne una luce per verificare il bridge |
+| `POST /prova` | comando di prova: accende e spegne una luce per verificare il bridge |
 | `GET /dispositivi` | elenco dei client collegati: tipo, ultimo contatto |
 
-Il telefono non parla mai direttamente con il tablet. Tutto passa dalla Pi.
+Il telefono non parla mai direttamente con il tablet. Tutto passa dal backend.
 
 ### Messaggi WebSocket
 
@@ -212,18 +216,21 @@ Un solo tipo di messaggio, lo stato intero. Il client non fa richieste parziali.
     "versione_sfondo": 7, "luminosita": 70,
     "attenua_dopo": 120, "riduci_movimento": false
   },
-  "musica": { "stato": "non_configurato" }
+  "musica": {
+    "stato": "ok", "brano": "Aria", "artista": "Banda",
+    "in_riproduzione": true, "posizione": 93, "durata": 241
+  }
 }
 ```
 
-`seq` cresce di uno a ogni invio: il client scarta un messaggio con `seq` più basso di quello che ha già.
+`seq` cresce di uno a ogni invio: il client scarta un messaggio con `seq` più basso di quello che ha già. Se la musica non è configurata, `stato.musica` è `{"stato": "non_configurato"}` e gli altri campi mancano.
 
 ## Primo collegamento del telefono
 
-1. Alla prima accensione, senza `config/segreto.txt`, la Pi è in **finestra di associazione** per 10 minuti.
+1. Alla prima accensione, senza `config/segreto.txt`, il backend è in **finestra di associazione** per 10 minuti.
 2. Il telefono chiama `POST /associa` senza token.
-3. La Pi genera il token, lo salva e lo restituisce una volta sola.
+3. Il backend genera il token, lo salva e lo restituisce una volta sola.
 4. Il telefono lo salva e da quel momento lo usa in ogni richiesta.
-5. Se il token si perde, si cancella `segreto.txt` sulla Pi e si riavvia il servizio.
+5. Se il token si perde, si cancella `segreto.txt` nella VM e si riavvia il servizio.
 
-Il tablet non si associa: riceve il token nella configurazione, scritto dal telefono, oppure legge `segreto.txt` in sola lettura se gira sulla stessa macchina. Scelta: il tablet riceve token e URL dal telefono quando si configura lo schermo, e li tiene in memoria locale.
+Il tablet non si associa: riceve token e URL dal telefono quando si configura lo schermo, con il codice QR o il file `/sdcard/lumenos.json`, e li tiene in memoria locale.

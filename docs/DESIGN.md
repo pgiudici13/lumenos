@@ -102,7 +102,7 @@ L'icona può essere più piccola (48–56): è l'area sensibile che deve essere 
 | Cambio di stato (luce, colore icona) | **200 ms** | `easeOutCubic` |
 | Comparsa di un pannello (opacità + 8 px) | **240 ms** | `Cubic(0.22, 1, 0.36, 1)` |
 | Scorrimento fra pagine | segue il dito, assestamento **300 ms** | `Cubic(0.22, 1, 0.36, 1)` |
-| Cambio sfondo ricevuto dalla Pi | **600 ms** dissolvenza incrociata | `easeInOut` |
+| Cambio sfondo ricevuto dal backend | **600 ms** dissolvenza incrociata | `easeInOut` |
 | Attenuazione dello schermo | **600 ms** | `easeInOut` |
 | Caricamento | nessuna rotella: dati vecchi al 40 % | — |
 
@@ -110,9 +110,9 @@ Regole: niente rimbalzo, niente molle, al massimo **due** animazioni insieme, ni
 
 ## Lo sfondo sfocato una volta sola
 
-La sfocatura è l'operazione più cara. Non si fa sul tablet e non si fa a ogni frame: si fa **una volta sulla Pi**, quando l'utente cambia sfondo.
+La sfocatura è l'operazione più cara. Non si fa sul tablet e non si fa a ogni frame: si fa **una volta nel backend**, quando l'utente cambia sfondo.
 
-Sulla Pi:
+Nel backend:
 
 1. riceve l'immagine dal telefono, già tagliata 16:10;
 2. la ridimensiona a **1280 × 800**;

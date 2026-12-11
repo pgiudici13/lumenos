@@ -1,138 +1,76 @@
 # Piattaforma
 
-Tre macchine, tre programmi, tre cartelle. Nessuno ha una finestra: due app Android e un servizio senza interfaccia.
+Tre programmi, tre cartelle. Nessuno ha una finestra: due app Android e un servizio senza interfaccia.
 
 | Cartella | Programma | Macchina |
 | --- | --- | --- |
-| `pi/` | servizio Dart, nessuna UI | Raspberry Pi 3B, nascosta |
+| `backend/` | servizio Dart, nessuna UI | macchina virtuale Linux su un mini PC |
 | `tablet/` | app Flutter Android, solo interfaccia | tablet ASUS P00C |
-| `telefono/` | app Flutter Android, comandi | telefono |
+| `telefono/` | app Flutter Android, comandi | Samsung Galaxy S26 |
 
 ```
 tablet  ──┐
-          ├── Wi-Fi 192.168.99.0/24 ──►  Pi :8080  ──►  bridge Hue, Open-Meteo
+          ├── Wi-Fi 192.168.99.0/24 ──►  VM :8080  ──►  bridge Hue, Open-Meteo
 telefono ─┘
 ```
 
-## 1. La Pi (cervello)
+La Raspberry Pi 3B non fa più parte del progetto: è stata sostituita dal mini PC con una macchina virtuale.
 
-Raspberry Pi 3B, ARMv7, 1 GB di RAM, senza monitor. Raspberry Pi OS Lite 32 bit.
-
-- Servizio **Dart puro** compilato AOT. Niente Flutter, niente GPU, niente DRM.
-- Indirizzo previsto: **192.168.99.150**, prenotato nel router. Non è ancora assegnato: la Pi non è ancora in rete. Vedi „Rete misurata“ qui sotto.
-- Compilazione: sul Mac, per ARM 32 bit. Vedi 1.1.
-
-### 1.1 Immagine e prima installazione
-
-**Immagine: Raspberry Pi OS Lite 32 bit, base Debian Trixie** (l'ultima pubblicata su `raspberrypi.com/software/operating-systems`).
-
-Perché questa:
-
-- **Lite**: la Pi non ha monitor, non serve il desktop;
-- **32 bit (armhf)** e non 64: 1 GB di RAM, il servizio è piccolo, il 64 bit occupa memoria in più per niente;
-- Trixie usa NetworkManager, quindi `nmcli` funziona come scritto sotto.
-
-Serve una microSD da 8 GB o più, classe A1. Alimentatore 5 V / 2,5 A con micro-USB: un caricatore debole dà riavvii e corruzione della scheda.
-
-**Scrittura della scheda** con Raspberry Pi Imager sul Mac. Prima di scrivere, aprire l'ingranaggio e mettere:
-
-| Impostazione | Valore |
-| --- | --- |
-| Hostname | `lumenos` (così funziona `lumenos.local`) |
-| Utente | `pi`, con una password scelta da te |
-| Wi-Fi | `CrystalNet`, password, paese `IT` |
-| Fuso orario | `Europe/Rome` |
-| Lingua | `it` |
-| SSH | attivo, con la chiave pubblica del Mac |
-| Servizi aggiuntivi | nessuno |
-
-Poi si inserisce la scheda, si dà corrente e si aspetta 2–3 minuti.
-
-```bash
-ssh pi@lumenos.local
-sudo apt update && sudo apt full-upgrade -y
-sudo timedatectl set-timezone Europe/Rome
-sudo rfkill block bluetooth        # non serve, risparmia corrente
-```
-
-Non serve installare altro: `shelf`, `http` e `image` sono Dart puro, e `libstdc++6` è già presente nell'immagine. Nessun pacchetto audio, perché la musica esce dal tablet.
-
-**Dart: non si installa sulla Pi.** Si compila sul Mac e si copia il solo eseguibile:
-
-```bash
-cd pi
-dart pub get
-dart compile exe --target-os=linux --target-arch=arm bin/lumenos.dart -o build/lumenos-arm
-scp build/lumenos-arm pi@192.168.99.150:/opt/lumenos/lumenos
-```
-
-Il cross-compile per Linux ARM 32 esiste da Dart 3.9. **Va provato subito**, con un `hello world`: se non funziona, si ripiega sull'installazione di Dart sulla Pi:
-
-```bash
-sudo apt install -y apt-transport-https wget
-wget -qO- https://dl-ssl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/dart.gpg
-echo 'deb [signed-by=/usr/share/keyrings/dart.gpg arch=armhf] https://storage.googleapis.com/download.dartlang.org/linux/debian stable main' \
-  | sudo tee /etc/apt/sources.list.d/dart_stable.list
-sudo apt update && sudo apt install -y dart
-```
-
-In quel caso la compilazione avviene sulla Pi (`dart compile exe bin/lumenos.dart -o lumenos`) e richiede 1–2 minuti.
-
-**Musica.** I file si copiano dal Mac via SSH, senza Samba e senza condivisioni:
-
-```bash
-ssh pi@192.168.99.150 'sudo mkdir -p /opt/lumenos/musica && sudo chown pi:pi /opt/lumenos/musica'
-rsync -av --progress ~/Musica/ pi@192.168.99.150:/opt/lumenos/musica/
-```
-
-Se la libreria supera i 20 GB, `/opt/lumenos/musica/` diventa il punto di mount di un disco USB: montaggio in `/etc/fstab` con `nofail`, così la Pi parte anche senza disco.
-
-### Rete misurata (11 dicembre 2026, dal PC di sviluppo)
+## 1. Il backend (VM su mini PC)
 
 | Voce | Valore |
 | --- | --- |
-| Sottorete | `192.168.99.0/24` |
-| Gateway | `192.168.99.1`, MAC `52:54:00:ef:f8:d7` → interfaccia virtuale (router in macchina virtuale, resta sempre accesa) |
-| PC di sviluppo | `.138` (Wi-Fi), `.143` (ethernet) |
-| Tablet | `.191`, MAC `70:8b:cd:05:e3:35` |
-| Indirizzi occupati | `.1 .3 .5 .10 .50 .52 .103 .106 .116 .138 .143 .167 .172 .184 .191 .250 .251` |
-| Liberi verificati | `.2 .4 .6–.49 .100 .150 .210` |
-| Bridge Hue | **non presente** in rete: nessun host risponde a `/description.xml` |
-| `.3` e `.10` | pannelli web di amministrazione (pagina di login), non sono Hue |
-| `.250` e `.251` | hanno la porta 22 aperta (SSH) |
+| Host | mini PC di famiglia, Linux, sempre acceso |
+| Hypervisor | Incus (funziona su x86_64 e su aarch64) |
+| Architettura | **da verificare** con `uname -m` dentro la VM |
+| Guest | Debian 13 minimale, senza ambiente grafico |
+| Risorse | 2 vCPU, 2 GB di RAM, 20 GB di sistema, disco dati separato |
+| Servizio | Dart compilato AOT, unità systemd, `Restart=always` |
+| Indirizzo | **192.168.99.150**, prenotato per il MAC della VM |
+| Nome | `lumenos.local` via Avahi |
+| Dati | `/srv/lumenos/` (disco dati), eseguibile in `/opt/lumenos/` |
 
-Conseguenze pratiche:
+Proxmox non è una scelta possibile su ARM ed è una complicazione inutile su un mini PC già Linux: si usa solo se l'host è x86_64 e lo si vuole dedicare interamente alle VM.
 
-- l'indirizzo `.50` **non è libero**: lo usa un dispositivo con MAC casuale (compare anche su `.167`). Non usarlo.
-- la prenotazione DHCP va fatta nel router virtuale, legando la MAC `b8:27:eb:…` della Pi 3B a `.150`. Se il router non permette prenotazioni, si mette l'indirizzo statico sulla Pi.
-- il bridge Hue va acceso e collegato: serve il suo IP reale prima della tappa 5. Il modo per trovarlo è in `FUNZIONI.md`.
-- l'app del telefono non deve fidarsi solo dell'IP: usa mDNS e la lista ARP, perché il router virtuale può cambiare gli indirizzi.
+### 1.1 Creare la VM
 
-### Trovare la Pi alla prima accensione
+Sul mini PC:
 
 ```bash
-arp -an | grep -i 'b8:27:eb'          # MAC del Raspberry Pi 3B
-ssh pi@lumenos.local                 # se Avahi risponde
-nmap -sn 192.168.99.0/24             # se arp non basta
+sudo apt update && sudo apt install -y incus
+sudo incus admin init --minimal
+
+incus init images:debian/13 lumenos --vm -c limits.cpu=2 -c limits.memory=2GiB
+incus config set lumenos volatile.eth0.hwaddr 00:16:3e:99:01:50
+incus start lumenos
+incus exec lumenos -- bash
 ```
 
-Se compare un host nuovo senza nome, si prova `ssh pi@<ip>` e `curl http://<ip>:8080/salute`. Quando risponde `{"app":"lumenos"}`, è lei: si annota l'IP e si prenota nel router.
+`aarch64` e `x86_64` si gestiscono allo stesso modo: Incus scarica l'immagine giusta e il firmware UEFI per la VM.
 
-Indirizzo statico sulla Pi, se serve (Raspberry Pi OS con NetworkManager):
+Disco dati (200 GB) dentro la VM:
 
 ```bash
-nmcli con mod "preconfigurato" ipv4.addresses 192.168.99.150/24 \
-  ipv4.gateway 192.168.99.1 ipv4.dns 192.168.99.1 ipv4.method manual
-nmcli con up "preconfigurato"
+incus config device add lumenos dati disk pool=default source=lumenos-dati path=/mnt/dati
 ```
 
-```
-/opt/lumenos/
-├── lumenos                  # eseguibile
-├── config/config.json       # scritto solo dal telefono
-├── config/segreto.txt       # token dei client
-├── config/sfondo.png        # originale
-└── cache/sfondo_sfocato.png # 1280 × 800, sfocato una volta sola
+Dentro la VM, formattare una volta il disco dati e montarlo su `/srv/lumenos` in `/etc/fstab` con `nofail`, così la VM parte anche se il disco non risponde.
+
+### 1.2 Rete
+
+- **Scheda in bridge**, non NAT: il tablet deve raggiungere la VM allo stesso indirizzo della rete `192.168.99.0/24`. Con Incus il bridge `incusbr0` è già collegato alla scheda dell'host.
+- **MAC fisso** (`00:16:3e:99:01:50`), poi prenotazione DHCP `.150` nel router. Così l'indirizzo non cambia e tablet e telefono non si riconfigurano.
+- **mDNS**: `sudo apt install -y avahi-daemon` nella VM, hostname `lumenos`.
+- **Avvertenza Wi-Fi**: se il mini PC è collegato in Wi-Fi invece che con il cavo, il bridge può non far passare il traffico delle VM: gli access point scartano i pacchetti con MAC diverso da quello autenticato. In quel caso serve il cavo, oppure NAT con inoltro di porta — e allora la scoperta automatica non funziona più e resta solo l'indirizzo fisso.
+
+### 1.3 Dentro la VM
+
+```bash
+sudo apt update && sudo apt install -y avahi-daemon ca-certificates
+sudo adduser --system --group --home /srv/lumenos lumenos
+sudo mkdir -p /srv/lumenos/{config,cache,musica} /opt/lumenos
+sudo chown -R lumenos:lumenos /srv/lumenos
+sudo timedatectl set-timezone UTC        # il fuso di Roma sta nel codice
 ```
 
 `/etc/systemd/system/lumenos.service`:
@@ -145,9 +83,10 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=pi
+User=lumenos
+Group=lumenos
 WorkingDirectory=/opt/lumenos
-ExecStart=/opt/lumenos/lumenos --config /opt/lumenos/config/config.json
+ExecStart=/opt/lumenos/lumenos --config /srv/lumenos/config/config.json
 Restart=always
 RestartSec=3
 
@@ -160,9 +99,53 @@ sudo systemctl daemon-reload && sudo systemctl enable --now lumenos
 journalctl -u lumenos -f
 ```
 
-Aggiornamento: copiare in `lumenos.nuovo`, `mv`, `chmod +x`, `systemctl restart lumenos`.
+### 1.4 Compilare e aggiornare
 
-Ora: `timedatectl set-timezone Europe/Rome` una volta; il servizio forza comunque il suo fuso. Senza rete all'avvio il servizio parte e serve la cache.
+Dal Mac:
+
+```bash
+cd backend
+dart compile exe --target-os=linux --target-arch=arm64 bin/lumenos.dart -o build/lumenos
+scp build/lumenos vm:/tmp/lumenos
+ssh vm 'sudo install -m 755 /tmp/lumenos /opt/lumenos/lumenos && sudo systemctl restart lumenos'
+```
+
+| `uname -m` nella VM | Flag |
+| --- | --- |
+| `aarch64` | `--target-arch=arm64` |
+| `x86_64` | `--target-arch=x64` |
+
+Prima di ogni aggiornamento: snapshot della VM (`incus snapshot create lumenos pre-aggiornamento`). Se qualcosa va storto, `incus snapshot restore lumenos pre-aggiornamento`.
+
+### 1.5 Controllare che risponda
+
+```bash
+curl http://192.168.99.150:8080/salute     # {"app":"lumenos","versione":1}
+systemctl status lumenos
+```
+
+Se non risponde: `incus list`, `incus exec lumenos -- systemctl status lumenos`, `journalctl -u lumenos -n 50`.
+
+### Rete misurata (11 dicembre 2026, dal PC di sviluppo)
+
+| Voce | Valore |
+| --- | --- |
+| Sottorete | `192.168.99.0/24` |
+| Gateway | `192.168.99.1`, MAC `52:54:00:ef:f8:d7` → interfaccia virtuale (router in macchina virtuale, resta sempre accesa) |
+| PC di sviluppo | `.138` (Wi-Fi), `.143` (ethernet) |
+| Tablet | `.191`, MAC `70:8b:cd:05:e3:35` |
+| Indirizzi occupati | `.1 .3 .5 .10 .50 .52 .103 .106 .116 .138 .143 .167 .172 .184 .191 .250 .251` |
+| Liberi verificati | `.2 .4 .6–.49 .100 .150 .210` |
+| Bridge Hue | **non presente** in rete l'11 dicembre: nessun host risponde a `/description.xml` |
+| `.3` e `.10` | pannelli web di amministrazione (pagina di login), non sono Hue |
+| `.250` e `.251` | hanno la porta 22 aperta (SSH) |
+
+Conseguenze pratiche:
+
+- l'indirizzo `.50` **non è libero**: lo usa un dispositivo con MAC casuale (compare anche su `.167`). Non usarlo.
+- la prenotazione DHCP va fatta nel router, legando il MAC `00:16:3e:99:01:50` della VM a `.150`.
+- il bridge Hue va acceso e collegato: serve il suo IP reale prima della tappa 5. Il modo per trovarlo è in `FUNZIONI.md`.
+- l'app del telefono non deve fidarsi solo dell'IP: usa mDNS e la lista ARP, perché il router può cambiare gli indirizzi.
 
 ## 2. Il tablet (schermo)
 
@@ -180,7 +163,7 @@ Ora: `timedatectl set-timezone Europe/Rome` una volta; il servizio forza comunqu
 | Lingua | `it-IT` |
 | Bootloader | `verifiedbootstate green` → nessun root |
 | Launcher attuale | `com.asus.launcher` |
-| Alimentazione | cavo USB al PC durante le misure, `AC powered: false`, batteria al 51 %. In uso: alimentatore dedicato 5 V / 2 A |
+| Alimentazione | alimentatore dedicato 5 V / 2 A. Il cavo USB al PC serve solo per installare |
 
 Conseguenze:
 
@@ -190,7 +173,7 @@ Conseguenze:
 - **arm64**: si compila solo per `android-arm64`:
   `flutter build apk --release --target-platform android-arm64`.
 - **1 dp = 1 px**: le misure di `DESIGN.md` sono esatte, senza conversioni.
-- **Alimentazione**: il tablet sta su un **alimentatore 5 V / 2 A**, sempre acceso. Il cavo USB al PC serve solo per installare e aggiornare: in quel momento si stacca l'alimentatore e la batteria regge. L'app parla con la Pi via Wi-Fi.
+- **Luminosità**: si usa la luminosità della finestra (`screenBrightness`), non quella di sistema. Così non serve il permesso `WRITE_SETTINGS`, che su Android 7 si concede solo a mano, e l'attenuazione al 20 % è un semplice valore della finestra.
 
 ### Preparazione (una volta, con il cavo collegato al PC)
 
@@ -243,14 +226,14 @@ adb shell am force-stop com.lumenos.screen
 adb shell am start -n com.lumenos.screen/.MainActivity
 ```
 
-### ADB su Wi-Fi (facoltativo, se il tablet passa a un caricatore)
+### ADB su Wi-Fi (facoltativo)
 
 ```bash
 adb tcpip 5555                    # con il cavo ancora collegato
 adb connect 192.168.99.191:5555
 ```
 
-Nota: Android 7 dimentica `tcpip` a ogni riavvio del tablet. Con il cavo sempre collegato non serve.
+Nota: Android 7 dimentica `tcpip` a ogni riavvio del tablet. Con il cavo collegato quando serve non è un problema.
 
 ### Primo collegamento al cervello
 
@@ -266,24 +249,24 @@ adb push /tmp/lumenos.json /sdcard/lumenos.json
 
 L'app legge il file, lo cancella e salva i valori in memoria locale.
 
-### Se la Pi è spenta
+### Se il backend è spento
 
 Home con gli ultimi dati al 40 %, riga "Cervello non raggiungibile" in alto a destra, puntino luci grigio, comandi disattivati. Riconnessione ogni 5 s per 1 minuto, poi ogni 30 s. Nessun popup, nessuna schermata di errore.
 
 ## 3. Limiti di prestazioni
 
-### Pi 3B
+### Backend (VM)
 
 | Regola | Perché |
 | --- | --- |
-| Sfocatura **una sola volta** al cambio sfondo | costa secondi di CPU |
-| Sfondo sfocato a 1280 × 800, una sola immagine | il tablet scarica un file solo |
-| Cache su disco per sfondo, meteo e stato | risposta in meno di un secondo dopo un riavvio |
-| Un timer per modulo, nessun polling sotto i 5 s | la CPU è il collo di bottiglia |
-| WebSocket, niente polling dai client | meno richieste |
-| Solo `dart:io`, `shelf`, `http`, `image` | avvio sotto 2 s, RAM sotto 80 MB |
-| `ETag` sullo sfondo | il tablet non riscarica |
-| Log solo a livello info | la SD card si consuma |
+| Un timer per modulo, nessun polling sotto i 5 s | richieste inutili a Hue e a Open-Meteo |
+| Una sola richiesta meteo in corso | il servizio gratuito non gradisce raffiche |
+| Sfocatura solo quando cambia l'immagine (cache per hash) | evita di rifarla a ogni avvio |
+| Fotografia dello stato su disco | il tablet riceve dati subito dopo un riavvio |
+| WebSocket, niente polling dai client | meno connessioni aperte |
+| Log solo a livello info | journald resta leggibile |
+
+La VM ha risorse in abbondanza: non ci sono più i limiti stretti della Pi 3B. Le misure da tenere d'occhio sono: avvio sotto **1 s**, RAM sotto **200 MB**, risposta a `/stato` sotto **200 ms**.
 
 ### Tablet ASUS P00C
 
@@ -293,14 +276,13 @@ Home con gli ultimi dati al 40 %, riga "Cervello non raggiungibile" in alto a de
 | Impeller disattivato, Skia su OpenGL ES | Android 7 non è una strada supportata da Impeller |
 | Animazioni solo su `opacity` e `transform` | non toccano il layout |
 | `RepaintBoundary` su sfondo, pagine e pannelli | meno aree ridisegnate |
-| Al massimo un aggiornamento ogni 500 ms, anche se la Pi ne manda di più | evita rebuild a raffica |
+| Al massimo un aggiornamento ogni 500 ms, anche se il backend ne manda di più | evita rebuild a raffica |
 | Nessuna animazione in loop | GPU e batteria |
 | Schermo al 20 % dopo 120 s, dissolvenza 600 ms | niente luce di notte, niente bruciature |
 | Una sola immagine di sfondo in memoria | 2 GB di RAM condivisi con il sistema |
 
 Misure da fare prima di chiudere una tappa:
 
-- servizio Pi: avvio sotto **2 s**, RAM sotto **80 MB**;
 - tocco sul tablet → conferma visiva: sotto **500 ms**;
 - tablet: scorrimento fra tre pagine senza frame oltre 40 ms;
 - tablet: nessun riscaldamento sensibile dopo un'ora;

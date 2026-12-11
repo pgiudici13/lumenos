@@ -8,9 +8,9 @@ Il sistema è fatto di tre pezzi, in tre programmi separati:
 
 | Pezzo | Dove gira | Cosa fa |
 | --- | --- | --- |
-| **Cervello** | Raspberry Pi 3B, senza monitor, nascosta | tiene lo stato vero: ora, meteo, luci; parla con Hue e con Open-Meteo; salva la configurazione; serve i dati agli altri due |
-| **Schermo** | tablet ASUS P00C, fisso nella stanza, alimentato sempre | disegna solo l'interfaccia; non calcola niente, riceve i dati dalla Pi |
-| **Telefono** | telefono Android, portatile | guarda lo stato in tempo reale, comanda le luci, cambia l'aspetto dello schermo |
+| **Cervello** | macchina virtuale Linux su un mini PC, senza monitor | tiene lo stato vero: ora, meteo, luci, musica; parla con Hue e con Open-Meteo; salva la configurazione; serve i dati agli altri due |
+| **Schermo** | tablet ASUS P00C, fisso nella stanza, alimentato sempre | disegna solo l'interfaccia; non calcola niente, riceve i dati dal cervello |
+| **Telefono** | Samsung Galaxy S26, portatile | guarda lo stato in tempo reale, comanda le luci, cambia l'aspetto dello schermo |
 
 Nessuno dei tre ha un browser, una finestra o un desktop. Il tablet mostra LumenOS e basta.
 
@@ -29,7 +29,7 @@ Non c'è login utente, non ci sono profili. C'è un solo padrone della stanza, e
 - Una stanza sola. Un letto, un comodino, una scrivania.
 - Tre lucine dietro lo schermo: una a sinistra, una al centro, una a destra. La luce arriva sul muro, non negli occhi.
 - Il tablet sta a un braccio di distanza. Si guarda di sfuggita. Non si spegne mai: si attenua e basta.
-- La Pi è nascosta, non si vede, non si tocca. Si accende con la spina della stanza e si dimentica.
+- Il mini PC sta acceso in un angolo, senza monitor e senza tastiera. La macchina virtuale del cervello parte da sola e non si tocca.
 - Di notte la stanza è buia: lo schermo è la luce più forte, deve abbassarsi.
 
 ## Cosa deve trasmettere
@@ -44,8 +44,8 @@ Non c'è login utente, non ci sono profili. C'è un solo padrone della stanza, e
 
 - Accendere le tre lucine dal tablet richiede un tocco e meno di un secondo.
 - Di notte il tablet non dà fastidio.
-- Il telefono trova la Pi da solo e mostra lo stato giusto.
-- Se si toglie la corrente alla Pi, il tablet lo dice con calma, senza schermate di errore.
+- Il telefono trova il cervello da solo e mostra lo stato giusto.
+- Se si toglie la corrente al mini PC, il tablet lo dice con calma, senza schermate di errore.
 - Dopo una settimana l'utente non pensa "questa è un'app": pensa "questa è la luce della stanza".
 
 ## Cosa LumenOS non è
@@ -59,5 +59,5 @@ Non c'è login utente, non ci sono profili. C'è un solo padrone della stanza, e
 
 - Il **cervello** non ha interfaccia: solo dati e regole.
 - Lo **schermo** non ha impostazioni: mostra e basta. Non si configura dal tablet, mai.
-- Il **telefono** non ha la grafica del tablet: ha liste e cursori semplici, e scrive le impostazioni sulla Pi.
-- Ogni modifica all'aspetto passa dalla Pi e parte **solo dal telefono**.
+- Il **telefono** non ha la grafica del tablet: ha liste e cursori semplici, e scrive le impostazioni nel cervello.
+- Ogni modifica all'aspetto passa dal cervello e parte **solo dal telefono**.

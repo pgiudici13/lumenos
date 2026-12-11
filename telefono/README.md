@@ -1,22 +1,22 @@
 # `telefono/` — il comando
 
-App Flutter Android. È l'unico modo per cambiare LumenOS. Tutto passa dalla Pi.
+App Flutter Android. È l'unico modo per cambiare LumenOS. Tutto passa dal backend.
 
 ## Responsabilità
 
 - mostrare lo stato in tempo reale (stessi dati del tablet);
 - comandare le luci;
 - cambiare l'aspetto del tablet: sfondo, luminosità, attenuazione, riduci movimento;
-- scrivere le impostazioni sulla Pi: coordinate, bridge Hue, nomi delle luci;
-- associarsi alla Pi e generare il codice QR per il tablet;
-- dire con chiarezza quando la Pi non risponde.
+- scrivere le impostazioni nel backend: coordinate, bridge Hue, nomi delle luci;
+- associarsi al backend e generare il codice QR per il tablet;
+- dire con chiarezza quando il backend non risponde.
 
 ## Non fa
 
 - non parla con il tablet;
 - non parla con Hue o Open-Meteo;
 - non ha la grafica del tablet e non ne replica le schermate;
-- non aggiorna i programmi e non spegne la Pi.
+- non aggiorna i programmi e non spegne la VM.
 
 ## Contenuto previsto (tappa 7)
 

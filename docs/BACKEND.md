@@ -1,0 +1,103 @@
+# Backend
+
+Il cervello è un programma **Dart 3** che gira in una macchina virtuale Linux su un mini PC. Non ha interfaccia: aspetta richieste HTTP, tiene aperto un WebSocket e lavora con timer.
+
+## Framework: `shelf`
+
+| Voce | Valore |
+| --- | --- |
+| Linguaggio | Dart 3, compilato AOT con `dart compile exe` |
+| Server HTTP | `shelf` + `shelf_router` |
+| WebSocket | `shelf_web_socket` |
+| Client HTTP (Hue, Open-Meteo) | `http` |
+| Immagini | `image` |
+| Argomenti | `args` |
+| Binario | file unico da circa 10 MB, nessun runtime da installare |
+
+Perché questa scelta e non un'altra:
+
+- **un solo linguaggio** per backend, tablet e telefono: i modelli dei dati si copiano senza riscriverli;
+- **un solo thread**: tutte le modifiche allo stato sono in fila per costruzione, quindi non servono lock né code;
+- **niente dipendenze da aggiornare**: un binario statico non si rompe perché un pacchetto npm ha cambiato versione;
+- **avvio sotto un secondo e 40–80 MB di RAM**: non è un requisito della VM, ma un servizio che non si guasta.
+
+Le alternative, per completezza: Node + Fastify ha più librerie pronte; Go dà il binario più leggero; Python + FastAPI è comodo per le prove ma pesante da tenere acceso per anni. Nessuna di queste ragioni batte l'avere un linguaggio solo.
+
+## Struttura
+
+```
+backend/
+├── bin/lumenos.dart
+├── lib/server.dart          # pipeline shelf: token, rotte, WebSocket
+├── lib/stato.dart           # modello immutabile e seq
+├── lib/config.dart          # lettura, validazione, scrittura atomica
+├── lib/modulo_orologio.dart
+├── lib/modulo_meteo.dart
+├── lib/modulo_luci.dart
+├── lib/modulo_aspetto.dart
+├── lib/modulo_musica.dart
+└── test/
+```
+
+## Regole di costruzione
+
+1. **Stato in memoria, fotografia su disco.** A ogni cambio lo stato intero va in `cache/stato.json`. Dopo un riavvio il tablet riceve subito gli ultimi dati, senza aspettare meteo e Hue.
+2. **Un timer per modulo.** Orologio allo scatto del minuto, meteo ogni 12 minuti, luci ogni 10 secondi. Nessun polling sotto i 5 secondi.
+3. **Errori isolati.** Se Hue non risponde, il meteo continua e il servizio non cade. Ogni modulo ha il suo stato: `ok`, `errore`, `non_configurato`.
+4. **WebSocket a senso unico.** Il backend manda lo stato; i client mandano comandi via HTTP. Un client lento viene saltato se resta indietro di 8 messaggi.
+5. **Token.** `GET /salute` è libero, tutto il resto vuole `Authorization: Bearer <token>`. Il confronto è a tempo costante. Il token nasce al primo avvio in `config/segreto.txt` con permessi `600`.
+6. **Immagini.** Il backend decodifica, ritaglia 16:10, riduce a 1280 × 800, applica velo e sfocatura, e salva `cache/sfondo_sfocato.png` con l'hash del sorgente nel nome. Se l'hash non cambia, non rifà niente.
+7. **Scrittura atomica.** `config.json` si scrive su file temporaneo e poi si rinomina: chi legge non vede mai un file a metà.
+8. **Log su stdout**, li prende journald. Livello info tranne quando si cerca un guasto.
+
+## API
+
+Le rotte, i messaggi e il file di configurazione sono in `FUNZIONI.md`. In sintesi:
+
+| Gruppo | Rotte |
+| --- | --- |
+| Salute e scoperta | `GET /salute` |
+| Lettura | `GET /stato`, `GET /stato/aspetto`, `GET /sfondo`, `GET /stream` |
+| Luci | `POST /luci/gruppo`, `POST /luci/{id}`, `POST /prova` |
+| Meteo | `POST /meteo/aggiorna` |
+| Impostazioni | `GET /config`, `PUT /config`, `POST /sfondo`, `GET /dispositivi` |
+| Musica | `GET /musica/elenco`, `GET /musica/brano/{id}`, `POST /musica/play`, `POST /musica/pausa`, `POST /musica/brano`, `POST /musica/posizione` |
+| Associazione | `POST /associa` |
+
+`POST /musica/posizione` è l'unica rotta scritta dal tablet: è l'unico che sa a che punto è arrivato il brano.
+
+## Dove stanno i dati
+
+| Percorso | Contenuto |
+| --- | --- |
+| `/opt/lumenos/lumenos` | eseguibile |
+| `/srv/lumenos/config/config.json` | configurazione, scritta solo dal telefono |
+| `/srv/lumenos/config/segreto.txt` | token dei client |
+| `/srv/lumenos/config/sfondo.png` | immagine originale |
+| `/srv/lumenos/cache/sfondo_sfocato.png` | 1280 × 800, pronta per il tablet |
+| `/srv/lumenos/cache/stato.json` | ultima fotografia dello stato |
+| `/srv/lumenos/musica/` | file audio |
+
+`/srv/lumenos` è il disco dati della VM: così gli snapshot del sistema restano piccoli e la musica non si perde a un ripristino.
+
+## Compilare e aggiornare
+
+Dal Mac:
+
+```bash
+cd backend
+dart pub get
+dart analyze
+dart compile exe --target-os=linux --target-arch=arm64 bin/lumenos.dart -o build/lumenos
+scp build/lumenos vm:/tmp/lumenos
+ssh vm 'sudo install -m 755 /tmp/lumenos /opt/lumenos/lumenos && sudo systemctl restart lumenos'
+```
+
+L'architettura si legge con `uname -m` dentro la VM: `aarch64` → `--target-arch=arm64`, `x86_64` → `--target-arch=x64`. Se il cross-compile dovesse fallire, si compila dentro la VM installando Dart con il repository `apt` ufficiale.
+
+## Cosa non fa il backend
+
+- non disegna e non ha pagine web;
+- non decodifica audio;
+- non parla con il tablet se non per servire dati;
+- non accetta impostazioni da nessuno tranne il telefono.
