@@ -36,15 +36,15 @@ Hue via bridge locale: gruppo più tre luci, stato ogni 10 secondi, coda dei com
 
 ## 6. Tablet sul muro
 
-Il tablet ASUS P00C, in kiosk: APK `android-arm64` con Impeller spento, avvio da ADB, filtro HOME più ricevitore `BOOT_COMPLETED`, schermo sempre acceso, modalità immersiva, QR di collegamento, stato offline.
+Il tablet ASUS P00C, in kiosk: APK `android-arm64` con Impeller spento, avvio da ADB, filtro HOME più ricevitore `BOOT_COMPLETED`, schermo sempre acceso, modalità immersiva, QR di collegamento, stato offline, Home con orologio lock-screen al centro e meteo nell'angolino fisso, griglia widget 12-slot ricevuta dal backend.
 
-**Fatto quando:** dopo 10 riavvii il tablet torna da solo sulla Home; le quattro impostazioni di sistema (`screen_off_timeout`, `policy_control`, `stay_on_while_plugged_in`, `keepScreenOn`) sono attive; con il backend spento mostra gli ultimi dati con la riga di stato; la luminosità cala e risale senza permessi di sistema; nessun frame oltre 40 ms; batteria stabile con l'alimentatore.
+**Fatto quando:** dopo 10 riavvii il tablet torna da solo sulla Home; le quattro impostazioni di sistema (`screen_off_timeout`, `policy_control`, `stay_on_while_plugged_in`, `keepScreenOn`) sono attive; con il backend spento mostra gli ultimi dati con la riga di stato "Cervello non raggiungibile"; la luminosità cala e risale senza permessi di sistema; la Home mostra l'orologio al centro e il meteo nell'angolino; la griglia widget riceve la disposizione dal backend e la disegna; nessun frame oltre 40 ms; batteria stabile con l'alimentatore.
 
 ## 7. App del telefono
 
-Stato live, luci, aspetto, impostazioni, associazione, QR per il tablet, schermata "Backend non raggiungibile".
+Stato live, luci, aspetto, griglia widget, orologio Home, impostazioni, associazione, QR per il tablet, schermata "Backend non raggiungibile".
 
-**Fatto quando:** il telefono trova il backend dopo un riavvio del router; cambiare sfondo aggiorna il tablet senza riavvio in meno di 5 secondi; con il backend spento i testi sono quelli previsti.
+**Fatto quando:** il telefono trova il backend dopo un riavvio del router; cambiare sfondo (foto statica o animato) aggiorna il tablet senza riavvio in meno di 5 secondi; la griglia widget composta sul telefono appare sul tablet senza riavvio; le impostazioni dell'orologio Home (dimensione, peso, colore, allineamento) cambiano sul tablet; con il backend spento i testi sono quelli previsti ("Backend non raggiungibile").
 
 ## 8. Musica
 

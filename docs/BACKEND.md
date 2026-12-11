@@ -46,7 +46,7 @@ backend/
 3. **Errori isolati.** Se Hue non risponde, il meteo continua e il servizio non cade. Ogni modulo ha il suo stato: `ok`, `errore`, `non_configurato`.
 4. **WebSocket a senso unico.** Il backend manda lo stato; i client mandano comandi via HTTP. Un client lento viene saltato se resta indietro di 8 messaggi.
 5. **Token.** `GET /salute` è libero, tutto il resto vuole `Authorization: Bearer <token>`. Il confronto è a tempo costante. Il token nasce al primo avvio in `config/segreto.txt` con permessi `600`.
-6. **Immagini.** Il backend decodifica, ritaglia 16:10, riduce a 1280 × 800, applica velo e sfocatura, e salva `cache/sfondo_sfocato.png` con l'hash del sorgente nel nome. Se l'hash non cambia, non rifà niente.
+6. **Immagini e sfondo.** Il backend decodifica, ritaglia 16:10, riduce a 1280 × 800, applica velo e sfocatura, e salva `cache/sfondo_sfocato.png` con l'hash del sorgente nel nome. Se l'hash non cambia, non rifà niente. Per lo sfondo animato (video, gradiente, sequenza foto), decodifica il file, sfocà ogni frame, e serve la sequenza al tablet con versione. Il tablet fa cross-fade tra i frame.
 7. **Scrittura atomica.** `config.json` si scrive su file temporaneo e poi si rinomina: chi legge non vede mai un file a metà.
 8. **Log su stdout**, li prende journald. Livello info tranne quando si cerca un guasto.
 
@@ -57,10 +57,11 @@ Le rotte, i messaggi e il file di configurazione sono in `FUNZIONI.md`. In sinte
 | Gruppo | Rotte |
 | --- | --- |
 | Salute e scoperta | `GET /salute` |
-| Lettura | `GET /stato`, `GET /stato/aspetto`, `GET /sfondo`, `GET /stream` |
+| Lettura | `GET /stato`, `GET /stato/aspetto`, `GET /stato/griglia`, `GET /stato/orologio_home`, `GET /sfondo`, `GET /sfondo/frame/<n>`, `GET /stream` |
 | Luci | `POST /luci/gruppo`, `POST /luci/{id}`, `POST /prova` |
 | Meteo | `POST /meteo/aggiorna` |
-| Impostazioni | `GET /config`, `PUT /config`, `POST /sfondo`, `GET /dispositivi` |
+| Impostazioni | `GET /config`, `PUT /config`, `POST /sfondo`, `POST /sfondo/sequenza`, `GET /dispositivi` |
+| Griglia | `PUT /griglia` (solo telefono) |
 | Musica | `GET /musica/elenco`, `GET /musica/brano/{id}`, `POST /musica/play`, `POST /musica/pausa`, `POST /musica/brano`, `POST /musica/posizione` |
 | Associazione | `POST /associa` |
 
@@ -74,7 +75,9 @@ Le rotte, i messaggi e il file di configurazione sono in `FUNZIONI.md`. In sinte
 | `/srv/lumenos/config/config.json` | configurazione, scritta solo dal telefono |
 | `/srv/lumenos/config/segreto.txt` | token dei client |
 | `/srv/lumenos/config/sfondo.png` | immagine originale |
+| `/srv/lumenos/config/sfondo.mp4` | video loop originale (opzionale) |
 | `/srv/lumenos/cache/sfondo_sfocato.png` | 1280 × 800, pronta per il tablet |
+| `/srv/lumenos/cache/sfondo_frames/` | sequenza frame sfocati per animazione (opzionale) |
 | `/srv/lumenos/cache/stato.json` | ultima fotografia dello stato |
 | `/srv/lumenos/musica/` | file audio |
 
@@ -100,4 +103,5 @@ L'architettura si legge con `uname -m` dentro la VM: `aarch64` → `--target-arc
 - non disegna e non ha pagine web;
 - non decodifica audio;
 - non parla con il tablet se non per servire dati;
-- non accetta impostazioni da nessuno tranne il telefono.
+- non accetta impostazioni da nessuno tranne il telefono;
+- non calcola sfocatura sul tablet: la fa una volta sola per frame e salva i frame sfocati.
