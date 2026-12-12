@@ -95,13 +95,13 @@ Conseguenze:
 - **API 24**: Flutter gira, ma va disattivato Impeller. Nel `AndroidManifest.xml`:\n  `<meta-data android:name=\"io.flutter.embedding.android.EnableImpeller\" android:value=\"false\" />`.\n  Renderer Skia su OpenGL ES, che è la strada stabile su Android 7.
 - **arm64**: si compila solo per `android-arm64`:\n  `flutter build apk --release --target-platform android-arm64`.
 - **1 dp = 1 px**: le misure di `DESIGN.md` sono esatte, senza conversioni.
-- **Luminosità**: si usa la luminosità della finestra (`screenBrightness`), non quella di sistema. Così non serve il permesso `WRITE_SETTINGS`, che su Android 7 si concede solo a mano, e l'attenuazione al 20 % è un semplice valore della finestra.
+- **Luminosità**: si usa la luminosità della finestra (`screenBrightness`), non quella di sistema. Così non serve il permesso `WRITE_SETTINGS`, che su Android 7 si concede solo a mano.
 
 ### Pagine del tablet
 
 Il tablet mostra due tipi di pagina:
 
-- **Home**: pagina separata, non fa parte della griglia. Al centro l'orologio lock-screen, nell'angolino alto-destro (x 1000–1216, y 64–300) sempre visibile il widget meteo.
+- **Home**: pagina separata, non fa parte della griglia. Al centro l'orologio lock-screen; in basso a destra il meteo, senza pannello.
 - **Griglia widget**: 12 slot (4 colonne × 3 righe). Ogni slot è **296 × 224 dp**. Un widget può occupare 1, 2×1, 1×2 o 2×2 slot, come configurato dal telefono.
 
 ### Preparazione (una volta, con il cavo collegato al PC)
@@ -139,7 +139,7 @@ Il controllo è: `adb shell dumpsys activity activities | grep -i mResumedActivi
 
 Nota: Android 7 dimentica `tcpip` a ogni riavvio del tablet. Con il cavo collegato quando serve non è un problema.
 
-### Primo collegamento al cervello
+### Primo collegamento al backend
 
 L'app legge una volta `url` e `token` da:
 
@@ -148,7 +148,7 @@ L'app legge una volta `url` e `token` da:
 
 ### Se il backend è spento
 
-- **Home**: orologio e meteo mostrano gli ultimi dati al 40 %, riga \"Cervello non raggiungibile\" in alto a destra, puntino luci grigio, comandi disattivati.
+- **Home**: orologio e meteo mostrano gli ultimi dati al 40 %, riga \"Backend non raggiungibile\" in alto a destra, puntino luci grigio, comandi disattivati.
 - **Griglia widget**: widgets al 40 %, nessun comando attivo.
 - Riconnessione ogni 5 s per 1 minuto, poi ogni 30 s. Nessun popup, nessuna schermata di errore.
 
@@ -162,7 +162,7 @@ La VM ha risorse in abbondanza: non ci sono più i limiti stretti della Pi 3B. L
 
 ### Tablet ASUS P00C
 
-| Regola | Perché |\n| --- | --- |\n| L'app non calcola: nessuna sfocatura, nessun ridimensionamento | MT8163 è lento e scalda |\n| Impeller disattivato, Skia su OpenGL ES | Android 7 non è una strada supportata da Impeller |\n| Animazioni solo su `opacity` e `transform` | non toccano il layout |\n| `RepaintBoundary` su sfondo, pagine e pannelli | meno aree ridisegnate |\n| Al massimo un aggiornamento ogni 500 ms, anche se il backend ne manda di più | evita rebuild a raffica |\n| Nessuna animazione in loop sul tablet | GPU e batteria |\n| Schermo al 20 % dopo 120 s, dissolvenza 600 ms | niente luce di notte, niente bruciature |\n| Una sola immagine di sfondo in memoria per volta | 2 GB di RAM condivisi con il sistema |\n| Lo sfondo animato: frame già sfocati dal backend, isolati in `RepaintBoundary` | il tablet non calcola pixel, solo cross-fade 600 ms |
+| Regola | Perché |\n| --- | --- |\n| L'app non calcola: nessuna sfocatura, nessun ridimensionamento | MT8163 è lento e scalda |\n| Impeller disattivato, Skia su OpenGL ES | Android 7 non è una strada supportata da Impeller |\n| Animazioni solo su `opacity` e `transform` | non toccano il layout |\n| `RepaintBoundary` su sfondo, pagine e pannelli | meno aree ridisegnate |\n| Al massimo un aggiornamento ogni 500 ms, anche se il backend ne manda di più | evita rebuild a raffica |\n| Nessuna animazione in loop sul tablet | GPU e batteria |\n| La luminosità non si abbassa da sola | lo schermo deve restare leggibile a distanza |\n| Una sola immagine di sfondo in memoria per volta | 2 GB di RAM condivisi con il sistema |\n| Lo sfondo animato: frame già sfocati dal backend, isolati in `RepaintBoundary` | il tablet non calcola pixel, solo cross-fade 600 ms |
 
 Misure da fare prima di chiudere una tappa:
 

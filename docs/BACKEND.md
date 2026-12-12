@@ -1,6 +1,6 @@
 # Backend
 
-Il cervello è un programma **Dart 3** che gira in una macchina virtuale Linux su un mini PC. Non ha interfaccia: aspetta richieste HTTP, tiene aperto un WebSocket e lavora con timer.
+Il backend è un programma **Dart 3** che gira in una macchina virtuale Linux su un mini PC. Non ha interfaccia: aspetta richieste HTTP, tiene aperto un WebSocket e lavora con timer.
 
 ## Framework: `shelf`
 

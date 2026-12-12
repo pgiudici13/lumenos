@@ -9,7 +9,7 @@ I moduli vivono **tutti nel backend**. Il tablet e il telefono non calcolano nul
 | orologio | backend | nessuno, è di sola lettura |
 | meteo | backend | tablet (solo "aggiorna ora") |
 | luci | backend | tablet e telefono |
-| aspetto (sfondo, luminosità, movimento, attenuazione) | backend | solo telefono |
+| aspetto (sfondo, luminosità, luminosità automatica, movimento) | backend | solo telefono |
 | griglia widget (disposizione, widget, dimensioni) | backend | solo telefono |
 | orologio Home (dimensione, peso, colore, allineamento) | backend | solo telefono |
 | impostazioni (coordinate, bridge, nomi) | backend | solo telefono |
@@ -35,11 +35,14 @@ Se l'ora della VM è sbagliata, gli altri due mostrano comunque l'ora di Roma.
 | --- | --- |
 | Servizio | Open-Meteo, senza chiave |
 | Endpoint | `https://api.open-meteo.com/v1/forecast` |
-| Parametri | `latitude`, `longitude` da configurazione; `current=temperature_2m,weather_code,wind_speed_10m`; `daily=temperature_2m_min,temperature_2m_max`; `timezone=Europe/Rome`; `forecast_days=1` |
+| Parametri | `latitude`, `longitude` da configurazione; `current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,surface_pressure,weather_code,wind_speed_10m`; `daily=temperature_2m_min,temperature_2m_max,sunrise,sunset`; `timezone=Europe/Rome`; `forecast_days=1` |
 | Aggiornamento | ogni **12 minuti**, più uno all'avvio e su richiesta dal tablet |
 | Cache | ultima risposta valida su disco; si serve anche se vecchia |
 | Errore | si tengono i dati vecchi; nuovo tentativo dopo 2, poi 5, poi 15 minuti |
+| Stato non collegato | se il backend non risponde, il tablet lo scrive ("Backend non collegato", "bridge scollegato") e spegne i comandi. Non finge mai una connessione |
 | Icone | `weather_code` WMO → 8 nomi fissi: `sereno`, `poco_nuvoloso`, `nuvoloso`, `nebbia`, `pioggia`, `rovesci`, `neve`, `temporale`. L'icona la disegna il tablet. |
+| Dati per il dettaglio | percepita, umidità, pioggia in mm/h, pressione, alba e tramonto. Servono al pannello che si apre toccando il widget meteo. |
+| Chi chiama | **Solo il backend.** Il tablet non parla con Open-Meteo: riceve i valori già pronti dal backend. Senza backend il tablet non chiede niente e mostra gli ultimi dati, dichiarandoli vecchi. |
 
 Una sola richiesta in corso. Se il timer scatta durante una richiesta, si salta il giro.
 
@@ -60,6 +63,10 @@ Una sola richiesta in corso. Se il timer scatta durante una richiesta, si salta 
 
 Conversione: `bri = round(1 + percentuale × 253 / 100)`. Se la percentuale è 0, si spegne la luce.
 
+### Dal tablet
+
+Il tablet non parla con il bridge: `tablet/lib/collegamento/cliente_backend.dart` manda il comando al backend (`PUT /luci`, via `ClienteBackend.comando`). Oggi il client è `ClienteFinto`: nessuna rete, i comandi restano nella sua `coda`. La tappa 3 mette `ClienteWebSocket` al suo posto e il resto dell'app non cambia.
+
 ### Trovare il bridge (da fare una volta)
 
 Alle misurazioni dell'11 dicembre **nessun bridge Hue era in rete**: `.3` e `.10` rispondono su HTTP ma sono pannelli di amministrazione, non bridge.
@@ -79,7 +86,7 @@ Consiglio di rete: prenotare anche il bridge nel router, così l'IP non cambia.
 | --- | --- | --- |
 | Sfondo | PNG/JPEG/MP4/WebM, max 8 MB; il backend lo converte in frame sfocati (una volta sola, cache per hash) | telefono |
 | Luminosità | 10–100 % | telefono |
-| Attenuazione dopo | 30–600 secondi | telefono |
+| Luminosità automatica | on/off, dal sensore del tablet | tablet |
 | Riduci movimento | on/off | telefono |
 
 Il backend avvisa subito il tablet: `aspetto` aggiornato via WebSocket, con l'URL del frame e un numero di versione. Il tablet scarica il frame una volta e lo tiene in cache locale.
@@ -98,7 +105,7 @@ Il telefono carica il file. Il backend lo converte in sequenza di frame sfocati.
 ### Regole comuni sfondo animato
 
 - Il tablet **non calcola** sfocatura: riceve frame già sfocati, isolati in `RepaintBoundary`.
-- **Nessun `BackdropFilter`, nessun `ImageFiltered`, nessun `saveLayer`** sul tablet.
+- Il tablet sfoca **solo i pannelli** e **solo da fermo**: `BackdropFilter` sigma 6 dentro `Vetro` (3,6 sui controlli piccoli), spento mentre lo schermo si muove. Il centro di controllo non sfoca mai. Nessun `ImageFiltered`, nessun `saveLayer` grande.
 - Un frame è **1280 × 800**, mostrato con `BoxFit.cover`.
 - Una sola immagine in memoria per volta.
 - Se il telefono cambia sfondo due volte in fretta, vince la versione più recente.
@@ -125,13 +132,17 @@ Il telefono mostra un "mini schermo" con la griglia: trascina i widget, li aggiu
 
 Il tablet si limita a disegnare: non aggiunge, rimuove o sposta widget. Non ha accesso alla griglia.
 
+La griglia si modifica dal tablet con una pressione lunga su un punto vuoto: si trascina per spostare e si cambia misura. Le scelte vivono in memoria finché non c'è il backend.
+
+Regole della griglia: 4 colonne × 3 righe da 270 × 194,67 dp. Un widget occupa **1, 2 o 4 tile** (1×1, 2×1, 1×2, 2×2) e non esistono mezze tile. Nella stessa pagina non si mettono due widget che mostrano lo stesso dato: il meteo e la temperatura insieme erano un doppione, e la temperatura non si usa più.
+
 ### Widget predefiniti
 
 | Widget | Contenuto | Dimensioni minime |
 | --- | --- | --- |
 | orario | ora + data + luogo | 1×1 (ma preferibilmente 2×1 o più per visibilità) |
 | meteo | icona + temperatura + condizione + min/max + vento | 1×2 o 2×2 |
-| luci | interruttore gruppo + barra + tre righe singole | 2×2 |
+| luci | interruttore del gruppo + barra + tre pallini del colore. Le tre luci separate, ognuna con il suo colore, si aprono toccando il widget | 2×2 |
 | musica | icona + stato + comandi | 1×2 |
 | data | giorno, mese, anno (opzionale) | 1×1 |
 | temperatura | valore grande | 1×1 o 2×1 |
@@ -140,17 +151,24 @@ Il tablet si limita a disegnare: non aggiunge, rimuove o sposta widget. Non ha a
 
 ## 6. Orologio Home
 
-L'orologio della Home è personalizzabile dal telefono, salvato nel backend e servito al tablet.
+L'orologio della Home è personalizzabile. Oggi la scelta si fa sul tablet e vive in memoria; con il backend si salva in `config.json` e arriva anche dal telefono.
 
 | Voce | Valore | Note |
 | --- | --- | --- |
-| Dimensione | 64–176 dp (default 176) | Il testo scala con la dimensione |
+| Formato | `orizzontale`, `verticale`, `inLinea`, `esteso`, `analogico` | Default: orizzontale |
+| Dimensione | 64–176 dp (default 176) | Nell'analogico è metà del diametro del quadrante |
 | Peso font | 200, 300, 400 (default 200) | Il 400 solo se il 300 è troppo sottile |
-| Colore | testo primario, secondario, o colore neutro personalizzato | Saturazione ≤ 25 % |
+| Carattere | vuoto = carattere dello schermo, oppure `Inter`, `Manrope`, `Sora`, `Space Grotesk`, `DM Sans`, `Bebas Neue`, `Playfair`, `JetBrains Mono` | Vale solo per l'orologio |
+| Ore | 24 (default) o 12 con AM/PM | Solo per i formati numerici |
+| Colore | bianco (default), ambra, blu, menta, rosa | Saturazione ≤ 25 % |
+| Posizione | centro in dp, default 640 × 300; si sposta trascinando in modifica | Resta fra 320–960 e 180–640 |
+| Ingrandimento | 0,6–2 (default 1) | Si tira l'angolo in basso a destra |
 | Allineamento | centro, sinistra | Default: centro |
 | Data | giorno + mese, con anno opzionale | Attivo con `orologio.anno = true` |
 
-L'orologio è al centro della Home, con meteo nell'angolino fisso. Non ha slot: è una pagina dedicata.
+Il formato analogico non ha bisogno di nessun dato in più: le lancette si calcolano dall'ora che il tablet riceve già. Il quadrante è disegnato con un `CustomPainter`: solo contorno, tacche e lancette, senza vetro e senza sfocatura.
+
+L'orologio è al centro della Home, con il meteo in basso a destra, scritto sullo sfondo senza pannello. Non ha slot: è una pagina dedicata.
 
 ## 7. Musica (previsto, vuoto)
 
@@ -194,9 +212,9 @@ Percorso nella VM: **`/srv/lumenos/config/config.json`**. Scritto **solo** dal t
     "allineamento_home": "centro"
   },
   "meteo": {
-    "latitudine": 45.4642,
-    "longitudine": 9.1900,
-    "luogo": "Milano",
+    "latitudine": 45.1847,
+    "longitudine": 9.1582,
+    "luogo": "Pavia",
     "intervallo_minuti": 12
   },
   "luci": {
@@ -216,7 +234,7 @@ Percorso nella VM: **`/srv/lumenos/config/config.json`**. Scritto **solo** dal t
     "forma": "16:10",
     "versione_sfondo": 7,
     "luminosita_schermo": 70,
-    "attenua_dopo_secondi": 120,
+    "luminosita_automatica": false,
     "riduci_movimento": false
   },
   "griglia": {
@@ -310,7 +328,7 @@ Un solo tipo di messaggio, lo stato intero. Il client non fa richieste parziali.
   },
   "aspetto": {
     "versione_sfondo": 7, "luminosita": 70,
-    "attenua_dopo": 120, "riduci_movimento": false
+    "luminosita_automatica": false, "riduci_movimento": false
   },
   "musica": {
     "stato": "ok", "brano": "Aria", "artista": "Banda",

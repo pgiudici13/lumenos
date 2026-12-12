@@ -1,8 +1,8 @@
-# `backend/` — il cervello
+# `backend/` — il servizio
 
 Programma Dart che gira su una macchina virtuale Linux su un mini PC. Non ha interfaccia grafica: solo dati, regole e una piccola API HTTP/WebSocket.
 
-La Raspberry Pi non fa più parte del progetto. Il cervello non ha bisogno di hardware dedicato: Hue e Open-Meteo si raggiungono dalla rete.
+La Raspberry Pi non fa più parte del progetto. Il backend non ha bisogno di hardware dedicato: Hue e Open-Meteo si raggiungono dalla rete.
 
 ## Responsabilità
 

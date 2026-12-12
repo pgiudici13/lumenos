@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'schermate/tabs.dart';
+import 'stato/stato.dart';
+import 'tema/misure.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Tablet fisso nella stanza: orizzontale, schermo intero, senza barre.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  SystemChrome.setPreferredOrientations(const [
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+
+  Stato().avviaOrologio();
+  // Prova il backend. Oggi il client è finto e risponde "no": lo schermo
+  // resta "Backend scollegato", senza fingere niente.
+  Stato().collega();
+
+  runApp(const LumenosSchermo());
+}
+
+class LumenosSchermo extends StatelessWidget {
+  const LumenosSchermo({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'LumenOS',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: Colori.base,
+        fontFamily: Testi.famiglia,
+        colorScheme: const ColorScheme.dark(
+          surface: Colori.base,
+          primary: Colori.accesa,
+        ),
+      ),
+      builder: (context, child) {
+        // La tela è 1280 × 800 e il testo non scala con le impostazioni di
+        // sistema: le misure di `DESIGN.md` devono restare esatte.
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(1),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      home: const Tela(child: TabsPage()),
+    );
+  }
+}
+
+/// Porta la tela di progetto (1280 × 800) dentro qualunque schermo, senza
+/// cambiare una misura: su schermi diversi si scala tutto insieme.
+class Tela extends StatelessWidget {
+  const Tela({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Colori.base,
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: SizedBox(
+            width: Misure.telaL,
+            height: Misure.telaA,
+            child: ClipRect(child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}

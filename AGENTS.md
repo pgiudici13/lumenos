@@ -22,7 +22,10 @@ Non inventare valori: sono già scritti.
 | --- | --- |
 | Perché esiste, a chi serve | `docs/VISIONE.md` |
 | Griglia, colori, tipografia, raggi, durate, sfondo sfocato | `docs/DESIGN.md` |
+| Guida dello stile del vetro (Liquid Glass) | `docs/LIQUID-GLASS.md` |
+| Regole della griglia: solo tile intere, niente doppioni | `docs/FUNZIONI.md` §5 |
 | Schermate, posizioni esatte in dp, gesti | `docs/STRUTTURA.md` |
+| Come il tablet parlerà con il backend | `tablet/lib/collegamento/cliente_backend.dart` |
 | Moduli, dati, API, WebSocket, file di configurazione | `docs/FUNZIONI.md` |
 | Framework del backend, struttura, regole di costruzione | `docs/BACKEND.md` |
 | Installazione della VM, ADB del tablet, mappa della rete, limiti | `docs/PIATTAFORMA.md` |
@@ -85,16 +88,28 @@ Le verifiche di tappa sono in `docs/ROADMAP.md`. Ogni tappa finisce con le sue m
 ## Cosa non fare mai
 
 - Non ricalcolare la sfocatura dello sfondo sul tablet: arriva già pronta dal backend.
-- Non usare `BackdropFilter`, `ImageFiltered` o `saveLayer` grandi sul tablet.
+- `BackdropFilter` è ammesso **solo dentro `Vetro`**, sui pannelli, con `sigma` massimo **6** (3,6 sui controlli piccoli) e sempre con la via d'uscita "Vetro leggero" (sigma 0) nelle impostazioni. Il centro di controllo non sfoca mai (`senzaSfocatura: true`). Niente `ImageFiltered`, niente `saveLayer` grandi.
 - Non animare niente in loop.
+- La sfocatura dei pannelli vive solo da fermo: `MovimentoSchermo` la spegne durante scorrimenti e trascinamenti.
+- Il valore che segue il dito (cursori del centro di controllo) vive in un `ValueNotifier` locale: niente `notifyListeners` dello stato a ogni pixel, il valore vero si chiude al rilascio.
+- I caratteri stanno in `assets/fonts/` e sono registrati in `pubspec.yaml`: aggiungerne uno vuol dire aggiungerlo anche a `FontCorrente.nomi` e a `docs/DESIGN.md`.
 - Non aggiungere schermate, menu, login, database, analytics o traduzioni: non sono richiesti.
 - Non alzare `targetSdk` del tablet oltre 24: Android 7 è l'unico bersaglio.
 - Non mettere coordinate, IP, username del bridge o token nel codice: stanno in `/srv/lumenos/config/`.
 - Non usare `WRITE_SETTINGS` sul tablet: la luminosità è quella della finestra.
+- La versione a schermo si cambia in un posto solo: `lib/versione.dart`. Non scriverla a mano nelle schermate.
+- Non aprire app di Android con una libreria: c'è già il canale del sistema in `MainActivity.kt`.
+- La luminosità non si abbassa da sola: nessun timer di attenuazione. Con la luminosità automatica decide il sensore di luce (canale `com.lumenos.screen/luce`, in `MainActivity.kt`), mai una libreria in più.
 - Non scrivere codice prima che la tappa corrispondente della roadmap sia aperta.
 
 ## Stato attuale
 
-Siamo alla **tappa 1 chiusa**: solo documentazione, nessun codice, repository git con primo commit. La prossima tappa è il prototipo dell'interfaccia in `tablet/` con dati finti.
+**Tappa 2 chiusa**: il tablet ha l'interfaccia completa (griglia modificabile con pressione lunga e scambio di posto, Home che si apre in schermata di blocco con la tendina dell'orologio, impostazioni come pagina intera, luci raggruppate con i colori, centro di controllo con luminosità e volume, vetro sfocato solo da fermo con fallback leggero, otto caratteri) e dati finti (tre pagine in loop, sfondo a quattro profili, dodici slot, otto widget, vetro scuro, animazioni) e gira sul ASUS P00C. Ha anche una personalizzazione locale: carattere, disposizione, sfondo e tinta, orologio (formato orizzontale, verticale o analogico, con carattere suo), movimento, più il centro di controllo dall'alto e le impostazioni dal basso. Lo stato di partenza è **Backend non collegato**: il tablet non finge di essere connesso e il meteo non lo chiede lui. Dettagli e cose rimaste in `docs/ROADMAP.md`.
+
+La **tendina delle app** (scorrimento verso l'alto) mostra le app di LumenOS e la cartella delle app di Android: LumenOS è il launcher del tablet. Le pillole di Android passano dal canale `com.lumenos.screen/sistema` di `MainActivity.kt`, non da una libreria. La versione a schermo sta in `lib/versione.dart`: oggi **alpha 0.6**.
+
+**Tappa 3 e 4 non fatte**: la cartella `backend/` contiene solo `README.md`, la cartella `telefono/` è vuota. Il tablet legge ancora `lib/dati_finti.dart`.
+
+Il collegamento è **pronto ma spento**: `lib/collegamento/cliente_backend.dart` tiene `Indirizzi` e l'interfaccia `ClienteBackend` (`collega`, `stati`, `comando`, `chiudi`). Il client di oggi è `ClienteFinto`: nessuna rete, `collega` risponde "no", i comandi restano in `coda`. La tappa 3 scrive `ClienteWebSocket` e nient'altro cambia. Il tablet manda i comandi delle luci (`PUT /luci`) al backend e **non** parla mai con Hue.
 
 Aperto: architettura del mini PC (`uname -m`), IP del bridge Hue, formato e quantità dei file musicali.

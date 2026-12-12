@@ -20,17 +20,25 @@ Rotazione: bloccata in orizzontale (0°).
 
 ### Pagine del tablet
 
-- **Home**: pagina separata, non fa parte della griglia. Al centro l'orologio lock-screen, nell'angolino alto-destro (x 1000–1216, y 64–300) sempre visibile il widget meteo.
-- **Griglia widget**: 12 slot, 4 colonne × 3 righe. Ogni slot è un quadratino di **296 × 224 dp** (4 colonne × 74 + 3 canalini × 24 = 364, più margini). Un widget può occupare 1, 2×1, 1×2 o 2×2 slot.
+- **Home**: pagina separata, non fa parte della griglia. Al centro l'orologio lock-screen; in basso a destra il meteo, **senza pannello**: icona, temperatura, condizione e min/max scritti direttamente sullo sfondo, allineati a destra (bordo destro a 64, bordo basso a 96).
+
+L'orologio ha cinque formati: **orizzontale** ("13:47"), **verticale** (ore sopra i minuti, corpo 0,78 × dimensione), **in linea** (ore grandi e minuti più piccoli di fianco), **esteso** (ora grande, data e luogo sotto) e **analogico**. Il quadrante analogico è **solo linee**: un contorno di 1 px, 60 tacche ogni 6° e due lancette, senza vetro, senza ombra e senza sfocatura; il cerchio ha diametro 2 × dimensione.
+- **Griglia widget**: 12 slot, 4 colonne × 3 righe. Ogni slot vale **3 colonne** di griglia: 3 × 74 + 2 × 24 = **270** di larghezza, **194** di altezza (corpo 88–720 = 632, meno 2 canalini, diviso 3). Un widget può occupare 1, 2×1, 1×2 o 2×2 slot.
 
 | Dimensione widget | Slot occupati | Dimensione complessiva |
 | --- | --- | --- |
-| 1 slot | 1×1 | 296 × 224 |
-| 2×1 (doppio orizzontale) | 2×1 | 668 × 224 |
-| 1×2 (doppio verticale) | 1×2 | 296 × 472 |
-| 2×2 (quadro) | 2×2 | 668 × 472 |
+| 1 slot | 1×1 | 270 × 194 |
+| 2×1 (doppio orizzontale) | 2×1 | 564 × 194 |
+| 1×2 (doppio verticale) | 1×2 | 270 × 412 |
+| 2×2 (quadro) | 2×2 | 564 × 412 |
+
+Controllo: 4 colonne × 270 + 3 canalini × 24 = 1152 = larghezza del contenuto (1280 − 2 × 64). Le misure precedenti (296 × 224, 2×1 da 668) non stavano nella tela: 4 × 296 + 3 × 24 = 1256, più i due margini fa 1384, oltre i 1280 disponibili.
 
 Il telefono compone la griglia: quali widget e dove. Il backend memorizza la disposizione e la serve al tablet via WebSocket.
+
+- **Luci**: una pagina sola, comandata **insieme** (un interruttore, una barra di luminosità e un colore per tutte e tre); le singole luci stanno in un sotto-menu che si apre sopra la pagina.
+- **Tendina delle app**: quattro tile da 270 × 194 (Meteo, Luci, Orologio, Impostazioni) e sotto la cartella **Altre app** (1152 × 168) con le pillole delle schermate di Android. In alto la versione a schermo, oggi **alpha 0.6** (`lib/versione.dart`).
+- **Widget aperto**: la scheda si apre **partendo dalla sua tile** e si estende fino alla misura piena al centro.
 
 ## Griglia e spaziature
 
@@ -54,54 +62,75 @@ Il telefono compone la griglia: quali widget e dove. Il backend memorizza la dis
 
 | Valore | Calcolo | Risultato |
 | --- | --- | --- |
-| 1 slot = 1 colonna | 74 + 24 (canalino dx, solo se non ultima) | 98 larghezza effective |
-| 1 slot = 1 riga | 224 altezza (y corpo 88–720 = 632, 3 righe = 210.66 → chiamato 224 per arrotondamento su 3) |
+| 1 slot = 3 colonne | 3 × 74 + 2 × 24 | 270 |
+| 1 slot = 1 riga | (632 − 2 × 24) / 3 | **194,67** |
+| Passo orizzontale | 270 + 24 | 294 |
+| Passo verticale | 194 + 24 | 218 |
 
-Ogni slot è delimitato da un padding interno di **8** dal bordo del widget, e la distanza tra slot adiacenti è il canalino di griglia (24).
+Il primo slot parte a x = 64, y = 88. Il padding interno di un pannello è **24**; la distanza fra due pannelli vicini è il canalino di griglia (24).
 
 ## Vetro
 
-| Proprietà | Valore |
-| --- | --- |
-| Riempimento | bianco a **6 %** (pannello grande) o **9 %** (controllo piccolo) |
-| Bordo | 1 px, bianco a **12 %** |
-| Luce sul bordo alto | gradiente dall'alto: bianco 18 % → 0 % nei primi 40 px |
-| Ombra | `0 8 32 rgba(0,0,0,0.25)`, niente ombra colorata |
-| Sfocatura interna | **nessuna** sul vetro: lo sfondo è già sfocato una volta sola |
-| Opacità massima di un pannello | **14 %** |
+Il vetro segue `docs/LIQUID-GLASS.md`: **superfici stratificate**, non card con il blur sopra.
 
-Divieti: niente aloni con blur > 40, niente bagliori su testo o icone, niente gradienti colorati.
+| Strato | Valore |
+| --- | --- |
+| Tinta (pannello) | `#101828` al **35 %** in alto a sinistra → `#0A0F1A` al **25 %** in basso a destra |
+| Tinta (controllo piccolo) | `#1A2436` al 48 % → `#0E1420` al 36 % |
+| Tinta opaca (tendine, widget aperto) | `#101828` al **90 %** → `#080D16` al **85 %** |
+| Velo bianco (il materiale) | bianco **10 %** in alto a sinistra → **3 %** in basso a destra |
+| Riflesso in alto | bianco 25 % → 0 % sui primi 10 % di altezza |
+| Bordo | 1 px: bianco **36 %** in alto a sinistra → 24 % → **14 %** in basso a destra |
+| Ombra | `0 18 48 rgba(0,0,0,0.22)` con spread −12, più `0 2 8 rgba(0,0,0,0.12)` |
+| Sfocatura | **`BackdropFilter` con sigma 6 solo da fermo** (3,6 sui controlli piccoli), dentro il pannello, mai uno sull'altro. Mentre lo schermo si muove (scorrimento, trascinamento, cambio pagina) il filtro non entra proprio nell'albero: resta la sola tinta traslucida, che ha già il velo bianco dentro (**un gradiente solo**, non due livelli). Da fermo si deve sentire appena: non è un effetto grafico. Era 18, poi 12: sul tablet costavano troppo. Nelle impostazioni "Vetro → Leggero" il sigma resta 0 anche da fermo. Il **centro di controllo non sfoca mai** (`senzaSfocatura`): è quasi opaco e la sua tinta è più densa, così resta leggibile senza filtro. La **scheda di un widget** accende il filtro solo nella posizione finale: animazione finita più `Misure.pausaVetro` = 260 ms di attesa. Durante l'apertura, la chiusura e il trascinamento il vetro è traslucido |
+| Riflesso in alto | **nessuno**: niente striscia bianca sui bordi alti |
+
+L'ordine degli strati, dal fondo: tinta, velo bianco, riflesso, contenuto, bordo. Sono tutte decorazioni: il contenuto non si ridisegna.
+
+I pannelli della griglia usano il vetro normale, così lo sfondo si vede attraverso. Le tendine e il widget aperto usano il vetro opaco: devono staccarsi dal contenuto che resta dietro.
+
+Il meteo della Home non ha vetro: sta scritto direttamente sullo sfondo, in basso a destra.
+
+Divieti: niente gradienti arcobaleno, niente bagliori su testo o icone, nessun blur sopra il pannello.
 
 ## Raggi
 
+Pannelli larghi **fra 20 e 28**, come da guida `LIQUID-GLASS.md`.
+
 | Elemento | Raggio |
 | --- | --- |
-| Chip, pulsante icona piccolo | **24** |
-| Pulsante principale, riga di lista | **32** |
-| Pannello / card | **40** |
-| Pannello che occupa un blocco intero | **56** |
+| Chip, pillola | **14** |
+| Riquadro del centro di controllo, riga | **20** |
+| Pannello / card / widget della griglia | **24** |
+| Pannello grande (tendine, widget aperto) | **28** |
 | Pulsante tondo | **50 %** |
 | Immagine di sfondo | nessun raggio |
 
-Un elemento figlio ha raggio **8 in meno** del genitore.
+Un elemento figlio ha raggio **4 in meno** del genitore.
 
 ## Colori
 
 | Ruolo | Valore |
 | --- | --- |
-| Testo primario | `#F2F4F6` a **92 %** |
-| Testo secondario | `#F2F4F6` a **64 %** |
-| Testo terziario / unità | `#F2F4F6` a **40 %** |
+| Testo primario | `#F5F7FC` a **92 %** |
+| Testo secondario | `#AEB9CA` a **64 %** |
+| Testo terziario / unità | `#AEB9CA` a **50 %** |
 | Separatore | bianco a **10 %** |
-| Luce accesa | `#F2D9B0` (ambra desaturata), icona piena, fondo al 14 % |
-| Luce spenta | `#F2F4F6` a **32 %** |
-| Non raggiungibile | `#E8B4A8` a **80 %** |
+| Luce accesa | `#F3C77B` (ambra desaturata), icona piena, fondo al 14 % |
+| Luce spenta | `#AEB9CA` a **32 %** |
+| Non raggiungibile | `#FF8585` a **80 %** |
+| Accenti | ambra `#F3C77B`, menta `#8BE2C3`, blu `#8AB8FF`, rosso `#FF8585` |
+| Tinta dello sfondo | ambra `#F3C77B`, menta `#8BE2C3`, blu `#8AB8FF`, viola `#B49AF0`, sempre al 60 % di opacità e con intensità a scelta da 0 a 60 % |
 
-Nessun colore con saturazione sopra il 25 %. L'accento è la luminosità.
+Nessun colore con saturazione sopra il 25 %. Non si usano tutti gli accenti insieme: uno per volta, sul dato che conta. La menta dice "va bene", il rosso dice "non c'è".
+
+Niente nero pieno `#000000`: anche i veli sono `#080B10` con l'opacità.
 
 ## Tipografia
 
-Font: **Inter**, pesi **200 e 300**. Il 400 solo per i numeri dell'orologio se il 300 è troppo sottile.
+Font: **Inter** (predefinito), pesi **200, 300 e 400**. Nelle impostazioni si possono scegliere anche **Manrope** e **Sora**, sempre 200 e 300. Il 400 solo per i numeri dell'orologio se il 300 è troppo sottile.
+
+Il carattere scelto vale per tutto lo schermo; le misure della tabella non cambiano, quindi ogni testo che non sta più nella sua riga si rimpicciolisce invece di andare a capo (`FittedBox` dove serve).
 
 | Ruolo | Dimensione | Peso | Spaziatura | Interlinea |
 | --- | --- | --- | --- | --- |
@@ -134,13 +163,18 @@ L'icona può essere più piccola (48–56): è l'area sensibile che deve essere 
 | --- | --- | --- |
 | Pressione di un pulsante (scala 0.96) | **120 ms** | `easeOutCubic` |
 | Cambio di stato (luce, colore icona) | **200 ms** | `easeOutCubic` |
-| Comparsa di un pannello (opacità + 8 px) | **240 ms** | `Cubic(0.22, 1, 0.36, 1)` |
+| Comparsa di un pannello (opacità + **12 px** dal basso) | **240 ms** | `easeOutCubic` |
 | Scorrimento fra pagine | segue il dito, assestamento **300 ms** | `Cubic(0.22, 1, 0.36, 1)` |
 | Cambio sfondo ricevuto dal backend | **600 ms** dissolvenza incrociata | `easeInOut` |
-| Attenuazione dello schermo | **600 ms** | `easeInOut` |
+| Comparsa a cascata dei pannelli | **100 ms** di distanza fra un pannello e il successivo | `easeOutCubic` |
+| Apertura di un widget | dalla tile alla misura piena, **240 ms** | `easeOutCubic` |
+| Tendina delle app | dissolvenza + 8 % dal basso, **320 ms** | `easeOutCubic` |
+| Parallasse dello sfondo | sinusoide su 24 px a ogni giro di tre pagine | — |
 | Caricamento | nessuna rotella: dati vecchi al 40 % | — |
 
-Regole: niente rimbalzo, niente molle, al massimo **due** animazioni insieme, niente animazioni in loop. Il tablet ha 59,99 Hz: un frame ogni 16,7 ms, quindi le animazioni devono restare brevi e povere. "Riduci movimento" porta a 0 tutte le durate.
+Regole: durate fra 180 e 300 ms, niente rimbalzi, niente animazioni infinite, niente blur o gradienti animati. Al massimo **due** animazioni insieme. Il tablet ha 59,99 Hz: un frame ogni 16,7 ms. "Riduci movimento" porta a 0 tutte le durate.
+
+La parallasse usa `sin(pagina / 3 × 2π) × 24`: è continua anche fra l'ultima pagina e la prima, quindi lo sfondo non salta e non lascia mai scoperto il bordo (la barra nera). Con scala 1.06 restano 38 px di margine su ogni lato.
 
 ## Sfondo animato
 
@@ -149,6 +183,8 @@ Lo sfondo è uno dei tre elementi che evolvono nel tempo. Tre varianti:
 Nel backend:
 
 Lo sfondo è un file (PNG/JPEG/MP4/WebM) ricevuto dal telefono. Il backend lo converte in una sequenza di frame sfocati, uno per ogni stato dello sfondo. Il tablet riceve i frame già sfocati e li mostra con cross-fade.
+
+**Finché il backend non c'è** (tappa 2) il tablet usa quattro profili locali in `tablet/assets/sfondo/`: `notte`, `alba`, `salotto`, già 1280 × 800 e morbidi, più `gradiente`, disegnato per costruzione. Sono la stessa forma dei frame del backend: il passaggio al collegamento cambia solo la sorgente dell'immagine, non il widget. In build di debug si tocca l'orologio della Home per passare al profilo seguente; in release il tocco non fa niente.
 
 ### Foto statica (varianti A)
 
@@ -170,7 +206,7 @@ Lo sfondo è un file (PNG/JPEG/MP4/WebM) ricevuto dal telefono. Il backend lo co
 ### Regole comuni a tutte le varianti
 
 - Il tablet **non calcola** nessuna sfocatura: riceve frame già sfocati, isolati in `RepaintBoundary`.
-- **Nessun `BackdropFilter`, nessun `ImageFiltered`, nessun `saveLayer`** sul tablet.
+- Il tablet sfoca **solo i pannelli** e **solo da fermo**: `BackdropFilter` sigma 18 dentro `Vetro`, spento mentre lo schermo si muove. Nessun `ImageFiltered`, nessun `saveLayer` grande.
 - Durante lo scorrimento il layer dello sfondo si sposta di `offsetPagina × 0.3` con `Transform.translate` e resta a scala **1.06** per non scoprire i bordi.
 - Un frame è esattamente **1280 × 800**, quindi si mostra con `BoxFit.cover` e nessun ridimensionamento visibile.
 - Una sola immagine in memoria per volta: nessun secondo file per i pannelli.

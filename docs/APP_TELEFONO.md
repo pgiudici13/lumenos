@@ -30,7 +30,6 @@ Tutto passa dal backend. Il telefono non parla con il tablet, non parla con Hue 
    - sfondo: scelta dalla galleria, varianti: foto statica (PNG/JPEG), video loop (MP4/WebM), sequenza foto (4-8 foto). Il telefono carica il file, il backend lo converte in frame sfocati;
    - anteprima del sfondo: il telefono mostra un'anteprima già sfocata e scura (simula il risultato sul tablet);
    - luminosità dello schermo 10–100 %;
-   - attenuazione dopo 30–600 secondi;
    - \"riduci movimento\" on/off.
 
 4. **Griglia widget**
@@ -119,7 +118,6 @@ Mostra:
 - sfondo attuale (anteprima sfocata);
 - pulsante \"Cambia sfondo\": apre la galleria, sceglie foto/video/sequenza;
 - luminosità: cursore 10–100 %;
-- attenuazione: cursore 30–600 s;
 - riduci movimento: toggle.
 
 Il telefono carica il file scelto con `POST /sfondo` (o `POST /sfondo/sequenza` per sequenza foto). Il backend risponde con la nuova versione. Il tablet riceve la versione via WebSocket e fa cross-fade.
