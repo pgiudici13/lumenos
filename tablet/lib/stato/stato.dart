@@ -1,12 +1,13 @@
 import 'dart:async';
-import 'dart:math' show log;
+import 'dart:convert';
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 
 import '../collegamento/cliente_backend.dart';
 import '../dati_finti.dart';
-import '../sistema/luce_ambiente.dart';
+import '../salvataggio/config_locale.dart';
+import '../salvataggio/copia_configurazione.dart';
 import '../tema/font_corrente.dart';
 import '../tema/vetro_corrente.dart';
 import 'modelli.dart';
@@ -41,8 +42,6 @@ class Stato extends ChangeNotifier {
     DatiFinti.statoIniziale().musica.volume,
   );
 
-  /// L'ascolto del sensore di luce, attivo solo con la luminosità automatica.
-  StreamSubscription<double>? _sensore;
 
   /// Prova il collegamento al backend. Senza backend la risposta è "no" e lo
   /// schermo resta "Backend scollegato": nessun finto collegamento.
@@ -62,7 +61,6 @@ class Stato extends ChangeNotifier {
   void ripristina() {
     FontCorrente.famiglia = 'Inter';
     VetroCorrente.sfocatura = VetroCorrente.pieno;
-    _chiudiSensore();
     final iniziale = DatiFinti.statoIniziale();
     luminosita.value = iniziale.aspetto.luminosita;
     volume.value = iniziale.musica.volume;
@@ -74,6 +72,49 @@ class Stato extends ChangeNotifier {
   void _aggiorna(StatoSchermo nuovi) {
     _dati = nuovi;
     notifyListeners();
+    _programmaSalvataggio();
+  }
+
+  // ------------------------------------------------------------- salvataggio
+
+  /// L'ultima configurazione scritta, in JSON: se non cambia, non si scrive.
+  String? _ultimaCopia;
+  Timer? _salvataggio;
+
+  /// Rilegge le scelte salvate sul tablet. Si chiama prima di `runApp`.
+  Future<void> caricaConfigurazione() async {
+    final testo = await ConfigLocale.leggi();
+    if (testo == null || testo.isEmpty) return;
+    try {
+      final json = jsonDecode(testo);
+      if (json is! Map) return;
+      final nuovi = CopiaConfigurazione.importa({
+        for (final e in json.entries) '${e.key}': e.value,
+      }, _dati);
+      FontCorrente.famiglia = nuovi.famiglia;
+      VetroCorrente.sfocatura = nuovi.aspetto.vetroLeggero
+          ? VetroCorrente.leggero
+          : VetroCorrente.pieno;
+      _dati = nuovi;
+      luminosita.value = nuovi.aspetto.luminosita;
+      volume.value = nuovi.musica.volume;
+      _ultimaCopia = jsonEncode(CopiaConfigurazione.esporta(nuovi));
+      notifyListeners();
+    } catch (_) {
+      // Un file rovinato non deve fermare il tablet: restano i valori iniziali.
+    }
+  }
+
+  /// Scrive la configurazione dopo un attimo: dieci tocchi, una scrittura.
+  void _programmaSalvataggio() {
+    if (!ConfigLocale.disponibile) return;
+    final copia = jsonEncode(CopiaConfigurazione.esporta(_dati));
+    if (copia == _ultimaCopia) return;
+    _ultimaCopia = copia;
+    _salvataggio?.cancel();
+    _salvataggio = Timer(const Duration(milliseconds: 400), () {
+      ConfigLocale.scrivi(copia);
+    });
   }
 
   /// Durata corretta per "riduci movimento": a zero tutte le durate.
@@ -243,54 +284,13 @@ class Stato extends ChangeNotifier {
   /// suo `ValueNotifier`: niente ricostruzione di tutta l'app.
   void impostaLuminosita(int valore, {bool avvisa = true}) {
     final v = valore.clamp(10, 100);
-    // Un valore scelto a mano spegne l'automatico: l'ultima parola è del dito.
-    if (avvisa && _dati.aspetto.luminositaAutomatica) {
-      _dati = _dati.copyWith(
-        aspetto: _dati.aspetto.copyWith(luminositaAutomatica: false),
-      );
-      _chiudiSensore();
-    }
     if (v == _dati.aspetto.luminosita) return;
     _dati = _dati.copyWith(aspetto: _dati.aspetto.copyWith(luminosita: v));
     luminosita.value = v;
-    if (avvisa) notifyListeners();
-  }
-
-  /// Luminosità automatica dal sensore di luce ambiente del tablet.
-  void impostaLuminositaAutomatica(bool attivo) {
-    if (attivo == _dati.aspetto.luminositaAutomatica) return;
-    _aggiorna(
-      _dati.copyWith(
-        aspetto: _dati.aspetto.copyWith(luminositaAutomatica: attivo),
-      ),
-    );
-    if (attivo) {
-      _apriSensore();
-    } else {
-      _chiudiSensore();
+    if (avvisa) {
+      notifyListeners();
+      _programmaSalvataggio();
     }
-  }
-
-  void _apriSensore() {
-    _chiudiSensore();
-    _sensore = LuceAmbiente.lux().listen(_daSensore, onError: (_) {});
-  }
-
-  void _chiudiSensore() {
-    _sensore?.cancel();
-    _sensore = null;
-  }
-
-  /// Da lux a percentuale: buio ≈ 20 %, stanza illuminata ≈ 70 %, sole ≈ 100 %.
-  /// La scala è logaritmica, come la vede l'occhio.
-  void _daSensore(double lux) {
-    if (!_dati.aspetto.luminositaAutomatica) return;
-    final pulito = lux.clamp(0.0, 900.0);
-    final v = (20 + 80 * (log(1 + pulito) / log(901))).round().clamp(10, 100);
-    if (v == _dati.aspetto.luminosita) return;
-    // Senza avvisi: il velo e i cursori ascoltano `luminosita`.
-    _dati = _dati.copyWith(aspetto: _dati.aspetto.copyWith(luminosita: v));
-    luminosita.value = v;
   }
 
   /// Volume dell'audio, 0–100 %.
@@ -299,7 +299,10 @@ class Stato extends ChangeNotifier {
     if (v == _dati.musica.volume) return;
     _dati = _dati.copyWith(musica: _dati.musica.copyWith(volume: v));
     volume.value = v;
-    if (avvisa) notifyListeners();
+    if (avvisa) {
+      notifyListeners();
+      _programmaSalvataggio();
+    }
   }
 
   void impostaColoreLuce(String id, String colore) {
@@ -591,7 +594,6 @@ class Stato extends ChangeNotifier {
           versioneSfondo: a.versioneSfondo,
           nomeSfondo: a.nomeSfondo,
           luminosita: a.luminosita,
-          luminositaAutomatica: a.luminositaAutomatica,
           riduciMovimento: !a.riduciMovimento,
           tinta: a.tinta,
           intensitaTinta: a.intensitaTinta,
@@ -603,8 +605,8 @@ class Stato extends ChangeNotifier {
 
   @override
   void dispose() {
-    _chiudiSensore();
     _orologio?.cancel();
+    _salvataggio?.cancel();
     super.dispose();
   }
 }

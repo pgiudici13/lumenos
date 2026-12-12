@@ -10,7 +10,7 @@ Il sistema è fatto di tre programmi separati, in tre cartelle:
 | --- | --- | --- |
 | **Backend** | macchina virtuale Linux su un mini PC, senza monitor | tiene lo stato vero: ora, meteo, luci, musica; parla con Hue e con Open-Meteo; salva la configurazione; serve i dati agli altri due; sfoca lo sfondo una volta sola |
 | **Schermo** | tablet ASUS P00C, fisso nella stanza, alimentato sempre | disegna solo l'interfaccia; non calcola niente; riceve i dati dal backend; mostra la Home con l'orologio al centro e le pagine widget con la griglia |
-| **Telefono** | Samsung Galaxy S26, portatile | guarda lo stato in tempo reale; comanda le luci; compone la griglia di widget; cambia sfondo (foto, video, gradiente); modifica luminosità (fissa o automatica); legge e scrive le impostazioni dal backend |
+| **Telefono** | Samsung Galaxy S26, portatile | guarda lo stato in tempo reale; comanda le luci; compone la griglia di widget; cambia sfondo (foto, video, gradiente); modifica luminosità; legge e scrive le impostazioni dal backend |
 
 Nessuno dei tre ha un browser, una finestra o un desktop. Il tablet mostra LumenOS e basta.
 
@@ -31,7 +31,7 @@ Non c'è login utente, non ci sono profili. C'è un solo padrone della stanza, e
 - Tre lucine dietro lo schermo: una a sinistra, una al centro, una a destra. La luce arriva sul muro, non negli occhi.
 - Il tablet sta a un braccio di distanza. Si guarda di sfuggita. Non si spegne mai e resta alla luminosità scelta.
 - Il mini PC sta acceso in un angolo, senza monitor e senza tastiera. La macchina virtuale del backend parte da sola e non si tocca.
-- Di notte la stanza è buia: lo schermo è la luce più forte, quindi la luminosità automatica deve abbassarlo da sola.
+- Di notte la stanza è buia: lo schermo è la luce più forte. La luminosità però resta quella scelta, non si muove da sola.
 
 ## Cosa deve trasmettere
 

@@ -1,39 +1,26 @@
 package com.lumenos.screen
 
 import android.content.Intent
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 /**
  * L'app è il launcher del tablet: dalle sue tendine si devono poter aprire
  * anche le schermate di Android. Un canale solo, un metodo solo, quattro nomi.
  *
- * Il secondo canale legge il sensore di luce ambiente: la luminosità
- * automatica la decide lui, senza nessuna libreria in più.
+ * Il secondo canale tiene la configurazione in un file della memoria privata
+ * dell'app: Android lo conserva quando l'app si aggiorna, quindi sfondo,
+ * carattere, griglia e orologio restano al loro posto. Si perde solo
+ * disinstallando l'app.
  */
 class MainActivity : FlutterActivity() {
 
-    private var sensoreLuce: Sensor? = null
-    private var ascolto: EventChannel.EventSink? = null
-    private val sensore = object : SensorEventListener {
-        override fun onSensorChanged(evento: SensorEvent) {
-            ascolto?.success(evento.values.firstOrNull()?.toDouble() ?: 0.0)
-        }
-
-        override fun onAccuracyChanged(sensor: Sensor?, precisione: Int) {
-            // Non serve: la precisione del sensore di luce è sempre alta.
-        }
-    }
+    private val fileConfigurazione: File
+        get() = File(filesDir, "config_locale.json")
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -70,38 +57,44 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.lumenos.screen/luce")
-            .setStreamHandler(object : EventChannel.StreamHandler {
-                override fun onListen(argomenti: Any?, sink: EventChannel.EventSink?) {
-                    ascolto = sink
-                    val gestore = getSystemService(SENSOR_SERVICE) as SensorManager
-                    sensoreLuce = gestore.getDefaultSensor(Sensor.TYPE_LIGHT)
-                    val sensore = sensoreLuce
-                    if (sensore == null) {
-                        // Nessun sensore: si manda il primo valore e si chiude.
-                        sink?.error("nessun_sensore", "Il tablet non ha il sensore di luce", null)
-                        return
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.lumenos.screen/dati")
+            .setMethodCallHandler { chiamata, risposta ->
+                when (chiamata.method) {
+                    "leggi" -> risposta.success(leggiConfigurazione())
+                    "scrivi" -> {
+                        val testo = chiamata.arguments as? String
+                        risposta.success(scriviConfigurazione(testo))
                     }
-                    gestore.registerListener(
-                        this@MainActivity.sensore,
-                        sensore,
-                        SensorManager.SENSOR_DELAY_NORMAL,
-                        Handler(Looper.getMainLooper())
-                    )
+                    else -> risposta.notImplemented()
                 }
-
-                override fun onCancel(argomenti: Any?) {
-                    val gestore = getSystemService(SENSOR_SERVICE) as SensorManager
-                    gestore.unregisterListener(this@MainActivity.sensore)
-                    sensoreLuce = null
-                    ascolto = null
-                }
-            })
+            }
     }
 
-    override fun onDestroy() {
-        val gestore = getSystemService(SENSOR_SERVICE) as SensorManager
-        gestore.unregisterListener(sensore)
-        super.onDestroy()
+    private fun leggiConfigurazione(): String? {
+        return try {
+            val file = fileConfigurazione
+            if (file.exists()) file.readText() else null
+        } catch (errore: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Scrive prima un file temporaneo e poi lo rinomina: se il tablet si
+     * spegne a metà, la configurazione vecchia resta intera.
+     */
+    private fun scriviConfigurazione(testo: String?): Boolean {
+        if (testo == null) return false
+        return try {
+            val temporaneo = File(filesDir, "config_locale.json.tmp")
+            temporaneo.writeText(testo)
+            if (!temporaneo.renameTo(fileConfigurazione)) {
+                fileConfigurazione.writeText(testo)
+                temporaneo.delete()
+            }
+            true
+        } catch (errore: Exception) {
+            false
+        }
     }
 }

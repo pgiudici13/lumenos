@@ -305,7 +305,6 @@ class Aspetto {
     required this.nomeSfondo,
     required this.luminosita,
     required this.riduciMovimento,
-    this.luminositaAutomatica = false,
     this.tinta = 'nessuna',
     this.intensitaTinta = 0,
     this.vetroLeggero = false,
@@ -316,9 +315,6 @@ class Aspetto {
 
   /// 10–100 %.
   final int luminosita;
-
-  /// La luminosità la decide il sensore di luce ambiente del tablet.
-  final bool luminositaAutomatica;
 
   final bool riduciMovimento;
 
@@ -336,18 +332,16 @@ class Aspetto {
     int? versioneSfondo,
     String? nomeSfondo,
     int? luminosita,
-    bool? luminositaAutomatica,
     String? tinta,
     int? intensitaTinta,
     bool? vetroLeggero,
+    bool? riduciMovimento,
   }) {
     return Aspetto(
       versioneSfondo: versioneSfondo ?? this.versioneSfondo,
       nomeSfondo: nomeSfondo ?? this.nomeSfondo,
       luminosita: luminosita ?? this.luminosita,
-      luminositaAutomatica:
-          luminositaAutomatica ?? this.luminositaAutomatica,
-      riduciMovimento: riduciMovimento,
+      riduciMovimento: riduciMovimento ?? this.riduciMovimento,
       tinta: tinta ?? this.tinta,
       intensitaTinta: intensitaTinta ?? this.intensitaTinta,
       vetroLeggero: vetroLeggero ?? this.vetroLeggero,

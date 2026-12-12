@@ -17,7 +17,7 @@ Rifatta da zero il 12 dicembre, perché la prima versione era uno scheletro: tre
 - [x] Widget: orario, meteo, luci, musica, data, temperatura, titolo, vuoto
 - [x] Pagina Luci: pannello del gruppo con barra unica e tre righe singole
 - [x] Animazioni: pressione 0.96 / 120 ms, cambio stato 200 ms, comparsa a cascata 240 ms, scorrimento 300 ms, sfondo 600 ms, pillola dell'indicatore, riempimento delle barre
-- [x] Attenuazione dopo 120 s e primo tocco che non esegue altro (velo, in attesa di `screenBrightness`)
+- [x] Attenuazione dopo 120 s e primo tocco che non esegue altro (velo, in attesa di `screenBrightness`) — tolta nella tappa 2o
 - [x] Scorrimento circolare con `PageController`, parallasse senza `setState` per frame
 - [x] Prestazioni: `RepaintBoundary` per pannello e sfondo, solo `opacity` e `transform`, colori con alfa dentro il valore, un'immagine di sfondo per volta
 - [x] `flutter analyze` pulito, 3 test di widget verdi (Home, griglia, terza pagina)
@@ -140,13 +140,19 @@ Da fare quando il backend esiste (tappa del collegamento, non ancora aperta):
 - [x] Impostazioni: nuova sezione **Sfondo** con profilo, riga "Ora", riquadro **"La tua immagine"** (dal telefono, con il collegamento: non ancora attivo), tinta e intensità. Aspetto resta con carattere, disposizione, vetro e movimento
 - [x] 24 test verdi (tre nuovi: sfocatura solo a scheda ferma, Simula sparito, sezione Sfondo), `flutter analyze` pulito, APK installato e guardato
 
-### Tappa 2o - Sempre acceso, luminosità automatica (CHIUSA)
+### Tappa 2o - Sempre acceso (CHIUSA)
 - [x] Via l'**attenuazione**: niente più velo nero dopo 120 s, niente timer, niente campo `attenuaDopo`. Lo schermo resta alla luminosità scelta finché non la cambi
-- [x] **Luminosità automatica** dal sensore di luce ambiente: pillola "Automatica" nel blocco Schermo e audio del centro di controllo e riga Fissa/Automatica nelle impostazioni (Aspetto). Scala logaritmica: buio ≈ 20 %, stanza illuminata ≈ 80 %, sole 100 %
-- [x] Il sensore si legge con `TYPE_LIGHT` in `MainActivity.kt` su un canale di eventi: nessuna libreria in più. Fuori da Android il flusso è vuoto
-- [x] Toccando il cursore della luminosità l'automatica si spegne: l'ultima parola è del dito
-- [x] 26 test verdi (due nuovi: lo schermo non si abbassa dopo 130 s, la luminosità passa all'automatica e torna fissa), `flutter analyze` pulito, APK installato e guardato
+- [x] Un test aspetta 130 s e controlla che il primo tocco apra subito un widget
+- [x] La luminosità **automatica** dal sensore di luce è stata provata e poi tolta: cambiare lo schermo da sola era un casino
 - [x] Documenti allineati: `DESIGN.md`, `STRUTTURA.md`, `FUNZIONI.md`, `PIATTAFORMA.md`, `VISIONE.md`, `APP_TELEFONO.md`
+
+### Tappa 2p - Le scelte restano dopo un aggiornamento (CHIUSA)
+- [x] Configurazione personale in `files/config_locale.json`, nella memoria privata dell'app: carattere, sfondo, tinta e intensità, vetro, movimento, luminosità, orologio, griglia dei widget, volume
+- [x] Canale `com.lumenos.screen/dati` in `MainActivity.kt` (`leggi`, `scrivi`): nessuna libreria in più. Scrittura atomica su file temporaneo
+- [x] `Stato.caricaConfigurazione()` prima di `runApp`; salvataggio una volta sola dopo 400 ms da ogni cambio, e solo se il testo è diverso dall'ultimo scritto
+- [x] Importazione campo per campo: un valore rovinato usa quello iniziale, il resto resta. Una griglia con slot sovrapposti o fuori misura si scarta
+- [x] 28 test verdi (due nuovi: giro completo esporta e importa, copia rovinata), `flutter analyze` pulito
+- [x] Provato sul tablet: carattere Manrope e sfondo "Alba" scelti, poi APK reinstallato con `adb install -r`: sono rimasti
 
 ### Tappa 3 - Backend (NON fatta)
 - [x] Specifiche scritte in `docs/BACKEND.md` e `docs/FUNZIONI.md`

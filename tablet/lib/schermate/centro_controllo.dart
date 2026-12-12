@@ -4,7 +4,6 @@ import '../stato/stato.dart';
 import '../tema/misure.dart';
 import '../vetro/barra_tocco.dart';
 import '../vetro/comparsa.dart';
-import '../vetro/pillola.dart';
 import '../vetro/pulsante_tondo.dart';
 import '../vetro/vetro.dart';
 
@@ -61,27 +60,9 @@ class CentroControllo extends StatelessWidget {
                       indice: 1,
                       child: _Blocco(
                         titolo: 'Schermo e audio',
-                        child: Column(
+                        child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // L'interruttore della luminosità automatica sta
-                            // nella luminosità: è lì che uno lo cerca.
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Pillola(
-                                testo: 'Automatica',
-                                icona: Icons.brightness_auto,
-                                attivo: dati.aspetto.luminositaAutomatica,
-                                onTocco: () => Stato().impostaLuminositaAutomatica(
-                                  !dati.aspetto.luminositaAutomatica,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Expanded(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
                             Expanded(
                               child: _Cursore(
                                 icona: Icons.brightness_6,
@@ -106,9 +87,6 @@ class CentroControllo extends StatelessWidget {
                                     Stato().impostaVolume(v.round(), avvisa: false),
                                 onRilascia: () =>
                                     Stato().impostaVolume(Stato().volume.value),
-                              ),
-                            ),
-                                ],
                               ),
                             ),
                           ],

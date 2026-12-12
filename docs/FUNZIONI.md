@@ -9,7 +9,7 @@ I moduli vivono **tutti nel backend**. Il tablet e il telefono non calcolano nul
 | orologio | backend | nessuno, è di sola lettura |
 | meteo | backend | tablet (solo "aggiorna ora") |
 | luci | backend | tablet e telefono |
-| aspetto (sfondo, luminosità, luminosità automatica, movimento) | backend | solo telefono |
+| aspetto (sfondo, luminosità, movimento) | tablet (file locale) e backend | solo telefono |
 | griglia widget (disposizione, widget, dimensioni) | backend | solo telefono |
 | orologio Home (dimensione, peso, colore, allineamento) | backend | solo telefono |
 | impostazioni (coordinate, bridge, nomi) | backend | solo telefono |
@@ -86,7 +86,6 @@ Consiglio di rete: prenotare anche il bridge nel router, così l'IP non cambia.
 | --- | --- | --- |
 | Sfondo | PNG/JPEG/MP4/WebM, max 8 MB; il backend lo converte in frame sfocati (una volta sola, cache per hash) | telefono |
 | Luminosità | 10–100 % | telefono |
-| Luminosità automatica | on/off, dal sensore del tablet | tablet |
 | Riduci movimento | on/off | telefono |
 
 Il backend avvisa subito il tablet: `aspetto` aggiornato via WebSocket, con l'URL del frame e un numero di versione. Il tablet scarica il frame una volta e lo tiene in cache locale.
@@ -234,7 +233,6 @@ Percorso nella VM: **`/srv/lumenos/config/config.json`**. Scritto **solo** dal t
     "forma": "16:10",
     "versione_sfondo": 7,
     "luminosita_schermo": 70,
-    "luminosita_automatica": false,
     "riduci_movimento": false
   },
   "griglia": {
@@ -328,7 +326,7 @@ Un solo tipo di messaggio, lo stato intero. Il client non fa richieste parziali.
   },
   "aspetto": {
     "versione_sfondo": 7, "luminosita": 70,
-    "luminosita_automatica": false, "riduci_movimento": false
+    "riduci_movimento": false
   },
   "musica": {
     "stato": "ok", "brano": "Aria", "artista": "Banda",

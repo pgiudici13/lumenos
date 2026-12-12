@@ -5,7 +5,7 @@ import 'schermate/tabs.dart';
 import 'stato/stato.dart';
 import 'tema/misure.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Tablet fisso nella stanza: orizzontale, schermo intero, senza barre.
@@ -14,6 +14,10 @@ void main() {
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
   ]);
+
+  // Le scelte salvate sul tablet (sfondo, carattere, griglia, orologio,
+  // luminosità) restano anche dopo un aggiornamento dell'app.
+  await Stato().caricaConfigurazione();
 
   Stato().avviaOrologio();
   // Prova il backend. Oggi il client è finto e risponde "no": lo schermo

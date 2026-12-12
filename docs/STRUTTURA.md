@@ -20,7 +20,7 @@ Regole comuni:
 - un trascinamento verticale non cambia pagina;
 - le barre di luminosità **non** si trascinano in orizzontale: si tocca il punto scelto;
 - nessun pulsante "indietro": si torna alla Home scorrendo;
-- lo schermo **non si abbassa da solo**: resta alla luminosità scelta (fissa o automatica) finché non la cambi;
+- lo schermo **non si abbassa da solo**: resta alla luminosità scelta finché non la cambi dal cursore;
 - se il backend non manda dati, restano gli ultimi ricevuti al 40 % con l'ora del ricevimento.
 
 ## 1. Home (pagina separata)
@@ -136,18 +136,17 @@ Il tablet non cambia la luminosità di sistema: usa un **velo scuro** sopra lo s
 
 Lo schermo **resta sempre alla luminosità scelta**: non c'è nessun abbassamento automatico dopo un po' di tempo. Con `keepScreenOn` nel manifest lo schermo non si spegne.
 
-### Luminosità automatica
+Non c'è la luminosità automatica: una lampada che accende il sensore cambierebbe lo schermo da sola, e il tablet è anche il launcher. Conta solo il cursore.
 
-Un interruttore nelle impostazioni (Aspetto → Luminosità) e una pillola **Automatica** nel blocco "Schermo e audio" del centro di controllo. Acceso, la luminosità la decide il **sensore di luce ambiente** del tablet:
+### Le scelte restano
 
-| Lux misurati | Luminosità |
-| --- | --- |
-| 0–5 (buio) | ≈ 20 % |
-| 50 (stanza in penombra) | ≈ 55 % |
-| 300 (stanza con la luce accesa) | ≈ 80 % |
-| 900 e oltre (sole) | 100 % |
+Le scelte personali (carattere, sfondo, tinta e intensità, vetro, movimento, luminosità, orologio con dimensione colore formato posizione scala, griglia dei widget, volume) stanno in un file JSON nella memoria privata dell'app: `files/config_locale.json`. Android conserva quella memoria quando l'app si aggiorna, quindi `adb install -r` non cancella niente.
 
-La scala è logaritmica, come la vede l'occhio. Il sensore si legge da `MainActivity.kt` con `TYPE_LIGHT`, su un canale di eventi: nessuna libreria in più. Appena tocchi il cursore della luminosità, l'automatica si spegne e vale il valore del dito.
+- `lib/salvataggio/copia_configurazione.dart` fa la conversione: solo i campi scelti, con un controllo su ognuno, così un file rovinato non butta via il resto.
+- `lib/salvataggio/config_locale.dart` parla con Android sul canale `com.lumenos.screen/dati` (`leggi`, `scrivi`): niente librerie in più.
+- `Stato.caricaConfigurazione()` si chiama in `main()` prima di `runApp`; dopo ogni cambio si scrive una volta sola, dopo 400 ms.
+- Ora, meteo e luci non finiscono nel file: arrivano dal backend a ogni avvio. "Ripristina tutto" riscrive i valori di partenza, file compreso.
+- Si perdono le scelte solo disinstallando l'app o cambiando il certificato dell'APK.
 
 ## Gesti
 

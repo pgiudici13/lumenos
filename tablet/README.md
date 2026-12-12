@@ -47,6 +47,9 @@ tablet/
 │   ├── stato/
 │   │   ├── modelli.dart       stato immutabile: meteo, luci, griglia, aspetto, musica
 │   │   └── stato.dart         unico punto di lettura e scrittura + orologio
+│   ├── salvataggio/
+│   │   ├── copia_configurazione.dart  le scelte da e verso JSON, campo per campo
+│   │   └── config_locale.dart         canale con Android: leggi e scrivi il file
 │   ├── sfondo/sfondo.dart     quattro profili, dissolvenza 600 ms, parallasse
 │   ├── vetro/
 │   │   ├── vetro.dart         pannello di vetro scuro, normale e opaco
@@ -64,7 +67,8 @@ tablet/
 │   │   ├── impostazioni.dart      tendina dal basso: personalizzazione
 │   │   └── widget_espanso.dart    un widget quasi a schermo intero, con la X
 │   └── widget/                i widget della griglia, uno per file, più il registro
-└── test/widget_test.dart      sette prove: Home, griglia, loop, tendine, widget aperto, luci
+└── test/widget_test.dart      28 prove: Home, griglia, loop, tendine, widget aperto, luci,
+                              impostazioni, nessun abbassamento da solo, salvataggio
 ```
 
 ## Gesti

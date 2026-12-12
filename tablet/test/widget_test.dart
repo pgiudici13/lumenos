@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lumenos_schermo/collegamento/cliente_backend.dart';
 import 'package:lumenos_schermo/dati_finti.dart';
 import 'package:lumenos_schermo/main.dart';
+import 'package:lumenos_schermo/salvataggio/copia_configurazione.dart';
 import 'package:lumenos_schermo/schermate/cassetto.dart';
 import 'package:lumenos_schermo/schermate/impostazioni_pagina.dart';
 import 'package:lumenos_schermo/schermate/widget_espanso.dart';
@@ -525,21 +528,14 @@ void main() {
     await chiudiTimer(tester);
   });
 
-  testWidgets('la luminosità può passare all\'automatica', (tester) async {
+  testWidgets('la luminosità non ha più l\'automatica', (tester) async {
     await avvia(tester);
 
     await apriImpostazioni(tester);
 
-    expect(find.text('Automatica'), findsOneWidget);
-    await tester.tap(find.text('Automatica'));
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(Stato().dati.aspetto.luminositaAutomatica, isTrue);
-
-    // Un valore scelto a mano la riporta fissa.
-    Stato().impostaLuminosita(55);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(Stato().dati.aspetto.luminositaAutomatica, isFalse);
+    // Nessuna pillola "Automatica": la luminosità si sceglie solo dal cursore.
+    expect(find.text('Automatica'), findsNothing);
+    expect(find.text('Fissa'), findsNothing);
 
     await chiudiTimer(tester);
   });
@@ -571,5 +567,61 @@ void main() {
     expect(find.text('Destra'), findsWidgets);
 
     await chiudiTimer(tester);
+  });
+
+  test('le scelte si riscrivono identiche dopo un salvataggio', () {
+    final base = DatiFinti.statoIniziale();
+    final scelte = base.copyWith(
+      famiglia: 'Sora',
+      disposizione: PresetGriglia.luci,
+      aspetto: base.aspetto.copyWith(
+        nomeSfondo: 'alba',
+        tinta: 'menta',
+        intensitaTinta: 25,
+        vetroLeggero: true,
+        riduciMovimento: true,
+        luminosita: 45,
+      ),
+      orologio: base.orologio.copyWith(
+        dimensione: 120,
+        formato: FormatoOrologio.verticale,
+        ore24: false,
+      ),
+      musica: base.musica.copyWith(volume: 25),
+    );
+
+    // Come passa dal disco: testo e ritorno.
+    final testo = jsonEncode(CopiaConfigurazione.esporta(scelte));
+    final letto = CopiaConfigurazione.importa(
+      jsonDecode(testo) as Map<String, dynamic>,
+      DatiFinti.statoIniziale(),
+    );
+
+    expect(letto.famiglia, 'Sora');
+    expect(letto.disposizione, PresetGriglia.luci);
+    expect(letto.aspetto.nomeSfondo, 'alba');
+    expect(letto.aspetto.tinta, 'menta');
+    expect(letto.aspetto.intensitaTinta, 25);
+    expect(letto.aspetto.vetroLeggero, isTrue);
+    expect(letto.aspetto.riduciMovimento, isTrue);
+    expect(letto.aspetto.luminosita, 45);
+    expect(letto.orologio.dimensione, 120);
+    expect(letto.orologio.formato, FormatoOrologio.verticale);
+    expect(letto.orologio.ore24, isFalse);
+    expect(letto.musica.volume, 25);
+  });
+
+  test('una copia rovinata non butta via il resto', () {
+    final base = DatiFinti.statoIniziale();
+    final letto = CopiaConfigurazione.importa({
+      'famiglia': 'Carattere che non esiste',
+      'aspetto': {'luminosita': 'boh', 'nomeSfondo': 'luna'},
+      'griglia': 'non è una lista',
+    }, base);
+
+    expect(letto.famiglia, base.famiglia);
+    expect(letto.aspetto.luminosita, base.aspetto.luminosita);
+    expect(letto.aspetto.nomeSfondo, base.aspetto.nomeSfondo);
+    expect(letto.griglia.voci.length, base.griglia.voci.length);
   });
 }

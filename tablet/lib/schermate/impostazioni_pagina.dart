@@ -201,23 +201,6 @@ class _ImpostazioniPaginaState extends State<ImpostazioniPagina> {
         ],
       ),
       _Riga(
-        etichetta: 'Luminosità',
-        children: [
-          _pillola(
-            'Fissa',
-            attivo: !dati.aspetto.luminositaAutomatica,
-            onTocco: () => Stato().impostaLuminositaAutomatica(false),
-            icona: Icons.brightness_6,
-          ),
-          _pillola(
-            'Automatica',
-            attivo: dati.aspetto.luminositaAutomatica,
-            onTocco: () => Stato().impostaLuminositaAutomatica(true),
-            icona: Icons.brightness_auto,
-          ),
-        ],
-      ),
-      _Riga(
         etichetta: 'Vetro',
         children: [
           _pillola(
@@ -256,10 +239,9 @@ class _ImpostazioniPaginaState extends State<ImpostazioniPagina> {
         ],
       ),
       const _Nota(
-        'La luminosità automatica legge il sensore di luce del tablet: con la '
-        'luce accesa lo schermo sale, di notte scende. Il cursore del centro di '
-        'controllo la riporta fissa appena lo tocchi. Il vetro si sfoca solo da '
-        'fermo; "Leggero" toglie la sfocatura del tutto.',
+        'La luminosità si cambia dal cursore del centro di controllo e resta '
+        'quella finché non la tocchi. Il vetro si sfoca solo da fermo: '
+        '"Leggero" toglie la sfocatura del tutto.',
       ),
     ];
   }

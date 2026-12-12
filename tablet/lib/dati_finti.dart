@@ -172,7 +172,6 @@ class DatiFinti {
         versioneSfondo: 1,
         nomeSfondo: 'notte',
         luminosita: 70,
-        luminositaAutomatica: false,
         riduciMovimento: false,
       ),
       musica: const Musica(

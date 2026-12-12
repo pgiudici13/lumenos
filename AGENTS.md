@@ -99,7 +99,9 @@ Le verifiche di tappa sono in `docs/ROADMAP.md`. Ogni tappa finisce con le sue m
 - Non usare `WRITE_SETTINGS` sul tablet: la luminosità è quella della finestra.
 - La versione a schermo si cambia in un posto solo: `lib/versione.dart`. Non scriverla a mano nelle schermate.
 - Non aprire app di Android con una libreria: c'è già il canale del sistema in `MainActivity.kt`.
-- La luminosità non si abbassa da sola: nessun timer di attenuazione. Con la luminosità automatica decide il sensore di luce (canale `com.lumenos.screen/luce`, in `MainActivity.kt`), mai una libreria in più.
+- La luminosità non si abbassa da sola: nessun timer di attenuazione e nessun sensore di luce.
+- Le scelte dell'utente stanno in `files/config_locale.json` (canale `com.lumenos.screen/dati`), mai in una libreria di preferenze. Ogni campo nuovo va aggiunto a `esporta`/`importa` in `lib/salvataggio/copia_configurazione.dart`, con un valore di riserva.
+- Un aggiornamento non deve cancellare i dati: provare sempre con `adb install -r`, mai con `adb uninstall`.
 - Non scrivere codice prima che la tappa corrispondente della roadmap sia aperta.
 
 ## Stato attuale
@@ -107,6 +109,8 @@ Le verifiche di tappa sono in `docs/ROADMAP.md`. Ogni tappa finisce con le sue m
 **Tappa 2 chiusa**: il tablet ha l'interfaccia completa (griglia modificabile con pressione lunga e scambio di posto, Home che si apre in schermata di blocco con la tendina dell'orologio, impostazioni come pagina intera, luci raggruppate con i colori, centro di controllo con luminosità e volume, vetro sfocato solo da fermo con fallback leggero, otto caratteri) e dati finti (tre pagine in loop, sfondo a quattro profili, dodici slot, otto widget, vetro scuro, animazioni) e gira sul ASUS P00C. Ha anche una personalizzazione locale: carattere, disposizione, sfondo e tinta, orologio (formato orizzontale, verticale o analogico, con carattere suo), movimento, più il centro di controllo dall'alto e le impostazioni dal basso. Lo stato di partenza è **Backend non collegato**: il tablet non finge di essere connesso e il meteo non lo chiede lui. Dettagli e cose rimaste in `docs/ROADMAP.md`.
 
 La **tendina delle app** (scorrimento verso l'alto) mostra le app di LumenOS e la cartella delle app di Android: LumenOS è il launcher del tablet. Le pillole di Android passano dal canale `com.lumenos.screen/sistema` di `MainActivity.kt`, non da una libreria. La versione a schermo sta in `lib/versione.dart`: oggi **alpha 0.6**.
+
+Le **scelte restano** dopo un aggiornamento: sono in `files/config_locale.json`, nella memoria privata dell'app, lette da `Stato.caricaConfigurazione()` prima di `runApp` e scritte 400 ms dopo ogni cambio (canale `com.lumenos.screen/dati`, nessuna libreria). Lo schermo non si abbassa da solo e non ha la luminosità automatica: conta solo il cursore.
 
 **Tappa 3 e 4 non fatte**: la cartella `backend/` contiene solo `README.md`, la cartella `telefono/` è vuota. Il tablet legge ancora `lib/dati_finti.dart`.
 
