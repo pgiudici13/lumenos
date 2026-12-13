@@ -1,4 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Il tablet parla solo con il backend in rete locale. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Per leggere una volta /sdcard/lumenos.json (indirizzo e token). -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32"/>
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32"/>
+    <!-- Videosorveglianza: fotocamera frontale del tablet ASUS. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature
+        android:name="android.hardware.camera.front"
+        android:required="false" />
     <application
         android:label="LumenOS"
         android:name="${applicationName}"

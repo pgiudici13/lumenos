@@ -154,13 +154,35 @@ Da fare quando il backend esiste (tappa del collegamento, non ancora aperta):
 - [x] 28 test verdi (due nuovi: giro completo esporta e importa, copia rovinata), `flutter analyze` pulito
 - [x] Provato sul tablet: carattere Manrope e sfondo "Alba" scelti, poi APK reinstallato con `adb install -r`: sono rimasti
 
-### Tappa 3 - Backend (NON fatta)
+### Tappa 3 - Backend (APERTA, piano pronto)
 - [x] Specifiche scritte in `docs/BACKEND.md` e `docs/FUNZIONI.md`
 - [x] Misure della VM e della rete in `docs/PIATTAFORMA.md`
-- [ ] **Codice del backend: la cartella `backend/` contiene solo `README.md`**
-- [ ] `pubspec.yaml`, `bin/lumenos.dart`, moduli ora, meteo, luci, aspetto, musica
-- [ ] `dart analyze` pulito, servizio avviato, `curl http://localhost:8080/salute`
-- [ ] Compilazione per la VM (`--target-arch=x64`, architettura misurata)
+- [x] Piano in dodici passi in `docs/PIANO-BACKEND.md`
+- [x] Nuovo vincolo: il backend gira in un **container da 512 MB**, non in una VM da 2 GB; il processo sta sotto 150 MB
+- [x] Passo 0: SDK Dart (`/tmp/flutter-sdk/flutter/bin/dart`, 3.14.3), `pubspec.yaml`, `bin/lumenos.dart`, `GET /salute`
+- [x] Passo 1: stato immutabile, `seq`, fotografia in `cache/stato.json` (dopo un riavvio lo stato e `seq` restano)
+- [x] Passo 2: WebSocket (`/ws` e `/stream`), lettura `/stato`, `/stato/aspetto`, `/stato/griglia`, `/stato/orologio_home`
+- [x] Misure: `dart analyze` pulito, 9 test verdi, binario AOT a **12,6 MB di RAM**, due stati ricevuti sul WebSocket
+- [ ] Passo 3: orologio `Europe/Rome` allo scatto del minuto
+- [x] Passo 4: `GET`/`PUT /config` con validazione, scrittura atomica e stato riallineato
+- [x] Passo 5: meteo Open-Meteo, cache su disco e nuovi tentativi (misurato: Pavia 4,8 °C, sereno, alba 07:52)
+- [x] Passo 6: luci Hue v1 (`GET /lights`, comandi gruppo e singole, `PUT /luci` del tablet, `POST /prova`), provate con un finto bridge: 55 % → `bri 140`
+- [x] Passo 7: sfondo statico ritagliato 16:10, 1280 × 800, sfocato e scurito una volta sola, cache per impronta, `ETag` e `304` (niente video, niente sequenza)
+- [x] Passo 8: griglia validata (12 slot, misure, sovrapposizioni, doppioni) con `PUT /griglia`, versione che cresce, stato aggiornato
+- [ ] Passo 8: griglia 12 slot e orologio Home
+- [x] Passo 9: musica (elenco dalla cartella, `Range` 206, comandi inoltrati al tablet, posizione). Titolo e artista dal nome del file: i tag non si leggono, la durata è 0
+- [x] Passo 10: token in `config/segreto.txt` (permessi 600, confronto a tempo costante), `401` senza token, `POST /associa` nei primi 10 minuti, `--senza-token` solo per le prove
+- [x] Passo 11: container Docker da 512 MB costruito (`Dockerfile`, `compose.yaml`, `image: lumenos:latest`), `health: healthy`, dati che restano dopo `down` e `up`
+- [x] Passo 12: `dart analyze` pulito, 49 test verdi, `/stato` in **1,5 ms**, **4,4 MB** di RAM nel container (tetto 150 MB), avvio sotto un secondo
+- [x] `ClienteWebSocket` nel tablet: stato dal WebSocket, comandi via HTTP, riconnessione 5 s poi 30 s, lettura del JSON in `lib/collegamento/lettura_stato.dart`
+- [x] Permesso `INTERNET` nel manifest di release (prima mancava: l'APK di release non si collegava)
+- [x] APK installato sul tablet: WebSocket collegato al backend del Mac, meteo vero (4°, sereno), ora e data dal backend
+- [x] Permesso della memoria e lettura di `/sdcard/lumenos.json` dal canale Android: il file viene letto e cancellato, il tablet si collega con il token del file
+- [x] Schermata di blocco: `FLAG_SHOW_WHEN_LOCKED` e `FLAG_DISMISS_KEYGUARD` nella `MainActivity`; dopo lo spegnimento dello schermo la Home è subito visibile (`mShowingLockscreen=false`)
+- [x] Pacchetto per il mini PC (`backend/crea_pacchetto.sh`): due binari Linux, Dockerfile, compose, `installa.sh`, `INSTALLA.md`; provato in locale sulla porta 8099
+- [x] App del tablet a tutto schermo (Meteo, Bridge Hue) invece che come schede delle misure di un widget; trascinamento verso il basso chiude la pagina e poi la tendina
+- [x] Bridge Hue configurato dal tablet: nuova rotta `PUT /luci/bridge`, pagina con indirizzo, porta, nome utente e gruppo
+- [ ] Prova in rete vera, dal mini PC: oggi il tablet passa da `adb reverse` perché il Mac non accetta connessioni in entrata sulla 8080
 
 ### Tappa 4 - Telefono (NON fatta)
 - [ ] App Flutter Android: Samsung Galaxy S26, Android 16

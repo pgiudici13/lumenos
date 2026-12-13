@@ -152,9 +152,14 @@ class CentroControllo extends StatelessWidget {
                               nome: 'Ultimo dato',
                               valore: dati.ultimoAggiornamento,
                             ),
-                            const _Voce(
+                            _Voce(
                               nome: 'Tablet',
-                              valore: '192.168.99.191',
+                              valore: dati.backendRaggiungibile
+                                  ? 'In rete'
+                                  : 'Non in rete',
+                              colore: dati.backendRaggiungibile
+                                  ? Colori.menta
+                                  : Colori.rosso,
                             ),
                             _Voce(
                               nome: 'Bridge Hue',

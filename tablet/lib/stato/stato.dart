@@ -26,8 +26,12 @@ class Stato extends ChangeNotifier {
   StatoSchermo _dati = DatiFinti.statoIniziale();
   StatoSchermo get dati => _dati;
 
-  /// Chi parla con il backend. Oggi è `ClienteFinto`: nessuna rete.
+  /// Chi parla con il backend. `main` mette il client vero; nei test resta
+  /// `ClienteFinto`, che non usa la rete.
   ClienteBackend cliente = ClienteFinto();
+
+  StreamSubscription<StatoSchermo>? _stati;
+  StreamSubscription<bool>? _connessione;
 
   /// Luminosità e volume mentre il dito trascina il cursore.
   ///
@@ -46,14 +50,46 @@ class Stato extends ChangeNotifier {
   /// Prova il collegamento al backend. Senza backend la risposta è "no" e lo
   /// schermo resta "Backend scollegato": nessun finto collegamento.
   Future<bool> collega() async {
+    _stati ??= cliente.stati.listen(_daBackend);
+    _connessione ??= cliente.connessione.listen(_connessioneCambiata);
     final collegato = await cliente.collega();
+    if (!collegato) {
+      _aggiorna(
+        _dati.copyWith(
+          backendRaggiungibile: false,
+          luci: _dati.luci.copyWith(stato: 'scollegato'),
+        ),
+      );
+    }
+    return collegato;
+  }
+
+  /// Uno stato nuovo dal backend. Non passa da `_aggiorna`: le scelte locali
+  /// del tablet non si riscrivono per un messaggio di stato.
+  void _daBackend(StatoSchermo nuovo) {
+    final adesso = DateTime.now();
+    _dati = nuovo.copyWith(
+      backendRaggiungibile: true,
+      ultimoAggiornamento:
+          '${adesso.hour.toString().padLeft(2, '0')}:'
+          '${adesso.minute.toString().padLeft(2, '0')}',
+    );
+    notifyListeners();
+  }
+
+  void _connessioneCambiata(bool collegato) {
+    if (_dati.backendRaggiungibile == collegato) return;
+    // Quando cade il collegamento lo stato delle luci è «scollegato»;
+    // quando torna, è il prossimo messaggio del backend a dire «ok» o
+    // «errore» (mai «ok» finto qui).
     _aggiorna(
       _dati.copyWith(
         backendRaggiungibile: collegato,
-        luci: _dati.luci.copyWith(stato: collegato ? 'ok' : 'scollegato'),
+        luci: collegato
+            ? _dati.luci
+            : _dati.luci.copyWith(stato: 'scollegato'),
       ),
     );
-    return collegato;
   }
 
   /// Rimette tutto come all'avvio: carattere, sfondo, tinta, griglia,
@@ -160,8 +196,8 @@ class Stato extends ChangeNotifier {
     final nuovoAcceso = acceso ?? gruppo.acceso;
     final nuovaLuminosita = (luminosita ?? gruppo.luminosita).clamp(1, 100);
     // Il gruppo comanda tutte e tre: una sola scrittura, stato coerente.
-    cliente.comando(Indirizzi.luci, {
-      'gruppo': 'tutte',
+    // Il tablet parla solo con il backend (`/luci/gruppo`): mai con Hue.
+    cliente.comando('/luci/gruppo', {
       'acceso': nuovoAcceso,
       'luminosita': nuovaLuminosita,
     });
@@ -184,11 +220,12 @@ class Stato extends ChangeNotifier {
     );
   }
 
-  void impostaLuce(String id, {bool? acceso, int? luminosita}) {
-    cliente.comando(Indirizzi.luci, {
+  void impostaLuce(String id, {bool? acceso, int? luminosita, String? colore}) {
+    cliente.comando('/luci', {
       'luce': id,
       if (acceso != null) 'acceso': acceso,
       if (luminosita != null) 'luminosita': luminosita,
+      if (colore != null) 'colore': colore,
     });
     final gruppo = _dati.luci;
     final singole = gruppo.singole.map((l) {
@@ -197,6 +234,7 @@ class Stato extends ChangeNotifier {
       return l.copyWith(
         acceso: nuovoAcceso,
         luminosita: (luminosita ?? l.luminosita).clamp(1, 100),
+        colore: colore ?? l.colore,
       );
     }).toList(growable: false);
     final accese = singole.where((l) => l.acceso).toList(growable: false);
@@ -220,7 +258,8 @@ class Stato extends ChangeNotifier {
   /// "non raggiungibile" finché il backend non risponde davvero.
   void aggiornaMeteo() {
     if (!_dati.backendRaggiungibile) return;
-    _aggiorna(_dati.copyWith(meteo: _dati.meteo.copyWith(aggiornato: 'adesso')));
+    // Un comando vero al backend: sarà lui a chiamare Open-Meteo.
+    cliente.comando('/meteo/aggiorna', const {});
   }
 
   // ----------------------------------------------------------------- musica
@@ -306,10 +345,22 @@ class Stato extends ChangeNotifier {
   }
 
   void impostaColoreLuce(String id, String colore) {
+    // Il colore va al backend, che lo traduce per il bridge: il tablet
+    // non accende mai una luce da sé.
+    impostaLuce(id, colore: colore);
+  }
+
+  /// Colore di tutte le luci, con una sola chiamata al backend.
+  void impostaColoreTutte(String colore) {
     final singole = _dati.luci.singole
-        .map((l) => l.id == id ? l.copyWith(colore: colore) : l)
+        .map((l) => l.copyWith(colore: colore))
         .toList(growable: false);
-    _aggiorna(_dati.copyWith(luci: _dati.luci.copyWith(singole: singole)));
+    cliente.comando('/luci/gruppo', {'colore': colore});
+    _aggiorna(
+      _dati.copyWith(
+        luci: _dati.luci.copyWith(singole: singole),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------- griglia

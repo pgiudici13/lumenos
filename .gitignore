@@ -1,7 +1,13 @@
+
+*.iml
 .DS_Store
 .dart_tool/
-build/
-*.iml
-backend/config/segreto.txt
-backend/config/config.json
+backend/build/
 backend/cache/
+backend/config/config.json
+backend/config/segreto.txt
+backend/dist/
+backend/musica/
+backend/videosorveglianza/
+build/
+dist/

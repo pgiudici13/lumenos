@@ -1,44 +1,38 @@
-# `telefono/` — il comando
+# `telefono/` — app di comandi
 
-App Flutter Android. È l'unico modo per cambiare LumenOS. Tutto passa dal backend.
+App Flutter Android per Samsung Galaxy S26. Non disegna la grafica del tablet:
+ha liste, cursori, griglia di configurazione e anteprima.
 
-## Responsabilità
+**Stato: cartella vuota.** L'app non è ancora iniziata (tappa 4). Questo file e
+`API.md` sono la base da cui partire.
 
-- mostrare lo stato in tempo reale (stessi dati del tablet);
-- comandare le luci;
-- cambiare l'aspetto del tablet: sfondo, luminosità, attenuazione, riduci movimento;
-- scrivere le impostazioni nel backend: coordinate, bridge Hue, nomi delle luci;
-- associarsi al backend e generare il codice QR per il tablet;
-- dire con chiarezza quando il backend non risponde.
+## Cosa farà
 
-## Non fa
+- vedere lo stato in tempo reale dal WebSocket;
+- luci: gruppo e singole, luminosità, colore, prova del bridge;
+- aspetto del tablet: sfondo, luminosità, riduci movimento;
+- griglia dei widget: trascinare, aggiungere, togliere, ridimensionare;
+- orologio Home: dimensione, peso, colore, allineamento, anno;
+- impostazioni: coordinate e luogo del meteo, IP del bridge, indirizzo e token
+  del backend.
 
-- non parla con il tablet;
-- non parla con Hue o Open-Meteo;
-- non ha la grafica del tablet e non ne replica le schermate;
-- non aggiorna i programmi e non spegne la VM.
+## API
 
-## Contenuto previsto (tappa 7)
+Le rotte, i formati e gli esempi sono in `API.md`. Il backend è la sola fonte
+di verità: il telefono non parla con il tablet, non parla con Hue e non parla
+con Open-Meteo.
 
-```
-telefono/
-├── pubspec.yaml
-├── lib/
-│   ├── main.dart
-│   ├── rete/                 # scoperta Pi, client HTTP + WebSocket, token
-│   ├── pagine/stato.dart
-│   ├── pagine/luci.dart
-│   ├── pagine/aspetto.dart
-│   ├── pagine/impostazioni.dart
-│   └── qr/                   # generazione QR per il tablet
-└── android/
-```
+## Collegamento
 
-## Comandi
+1. `GET /salute` per trovare il backend nella rete `192.168.99.0/24`.
+2. `POST /associa` nei primi 10 minuti per ricevere il token.
+3. `ws://<host>:8080/ws` per lo stato, HTTP per i comandi.
+4. Al tablet: inviare `{"url": "...", "token": "..."}` nel file
+   `/sdcard/lumenos.json` (oggi a mano, poi con il codice QR).
 
-```bash
-flutter pub get
-flutter build apk --release
-```
+## Vincoli
 
-Rotte usate: quelle in `../docs/FUNZIONI.md`. Testi di errore: `../docs/APP_TELEFONO.md`.
+- `minSdkVersion 26`; verticale; aree di tocco 48.
+- Librerie ammesse: `http`, `web_socket_channel`, `nsd` o `multicast_dns`,
+  `image_picker`, `qr_flutter`, `mobile_scanner`.
+- Il telefono non parla mai direttamente con il tablet.

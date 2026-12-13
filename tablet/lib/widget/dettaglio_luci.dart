@@ -85,7 +85,8 @@ class DettaglioLuci extends StatelessWidget {
         Expanded(
           child: Column(
             children: [
-              for (final l in luci.singole) Expanded(child: _RigaLuce(luce: l)),
+              for (final l in luci.singole)
+                Expanded(child: _RigaLuce(luce: l, collegato: collegato)),
             ],
           ),
         ),
@@ -95,7 +96,9 @@ class DettaglioLuci extends StatelessWidget {
 }
 
 class _RigaLuce extends StatelessWidget {
-  const _RigaLuce({required this.luce});
+  const _RigaLuce({required this.luce, required this.collegato});
+
+  final bool collegato;
 
   final Luce luce;
 
@@ -107,7 +110,9 @@ class _RigaLuce extends StatelessWidget {
       children: [
         Tocco(
           etichetta: '${luce.nome}, ${luce.acceso ? 'accesa' : 'spenta'}',
-          onTocco: () => Stato().impostaLuce(luce.id, acceso: !luce.acceso),
+          onTocco: collegato
+              ? () => Stato().impostaLuce(luce.id, acceso: !luce.acceso)
+              : null,
           child: AnimatedContainer(
             duration: Stato().anim(Misure.stato),
             curve: CurveMovimento.uscita,
@@ -144,12 +149,16 @@ class _RigaLuce extends StatelessWidget {
             sensibile: 34,
             colorePieno: colore,
             valore: luce.luminosita.toDouble(),
-            attiva: luce.acceso,
-            onTocca: (v) => Stato().impostaLuce(
-              luce.id,
-              acceso: true,
-              luminosita: v.round(),
-            ),
+                        attiva: luce.acceso && collegato,
+            onTocca: (v) {
+              if (collegato) {
+                Stato().impostaLuce(
+                  luce.id,
+                  acceso: true,
+                  luminosita: v.round(),
+                );
+              }
+            },
           ),
         ),
         const SizedBox(width: 12),
@@ -169,7 +178,9 @@ class _RigaLuce extends StatelessWidget {
             padding: const EdgeInsets.only(right: 8),
             child: Tocco(
               etichetta: 'Colore $c',
-              onTocco: () => Stato().impostaColoreLuce(luce.id, c),
+              onTocco: collegato
+                  ? () => Stato().impostaColoreLuce(luce.id, c)
+                  : null,
               child: Container(
                 width: 26,
                 height: 26,

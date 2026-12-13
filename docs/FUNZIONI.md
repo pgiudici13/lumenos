@@ -14,6 +14,7 @@ I moduli vivono **tutti nel backend**. Il tablet e il telefono non calcolano nul
 | orologio Home (dimensione, peso, colore, allineamento) | backend | solo telefono |
 | impostazioni (coordinate, bridge, nomi) | backend | solo telefono |
 | musica | backend + tablet | telefono (comandi), tablet (posizione) |
+| videosorveglianza | backend + tablet | telefono e tablet (accensione), tablet (foto) |
 
 ## 1. Orologio
 
@@ -51,7 +52,7 @@ Una sola richiesta in corso. Se il timer scatta durante una richiesta, si salta 
 | Voce | Valore |
 | --- | --- |
 | Sistema | Philips Hue, bridge locale |
-| Accesso | API v1: `http://<ip>/api/<username>/...` |
+| Accesso | API v1: `http://<ip>:<porta>/api/<username>/...` (porta di riserva 80, `luci.bridge_porta`) |
 | Rete | solo rete locale, nessun cloud, nessun account |
 | Gruppo | un gruppo Hue creato a mano che contiene le tre luci; id in configurazione |
 | Comandi | gruppo: on/off e `bri` 1–254. Luce singola: on/off e `bri` 1–254 |
@@ -65,7 +66,9 @@ Conversione: `bri = round(1 + percentuale × 253 / 100)`. Se la percentuale è 0
 
 ### Dal tablet
 
-Il tablet non parla con il bridge: `tablet/lib/collegamento/cliente_backend.dart` manda il comando al backend (`PUT /luci`, via `ClienteBackend.comando`). Oggi il client è `ClienteFinto`: nessuna rete, i comandi restano nella sua `coda`. La tappa 3 mette `ClienteWebSocket` al suo posto e il resto dell'app non cambia.
+Il tablet non parla con il bridge: `tablet/lib/collegamento/cliente_backend.dart` manda il comando al backend con `PUT /luci`. Il client in uso è `ClienteWebSocket`: stato dal WebSocket, comandi via HTTP. `ClienteFinto` resta per i test, che non usano la rete.
+
+Il tablet legge indirizzo e token da `/sdcard/lumenos.json`, oppure dalle `--dart-define=LUMENOS_URL` e `--dart-define=LUMENOS_TOKEN` per le prove. Senza backend il tablet scrive "Backend non raggiungibile" e non finge niente.
 
 ### Trovare il bridge (da fare una volta)
 
@@ -135,6 +138,8 @@ La griglia si modifica dal tablet con una pressione lunga su un punto vuoto: si 
 
 Regole della griglia: 4 colonne × 3 righe da 270 × 194,67 dp. Un widget occupa **1, 2 o 4 tile** (1×1, 2×1, 1×2, 2×2) e non esistono mezze tile. Nella stessa pagina non si mettono due widget che mostrano lo stesso dato: il meteo e la temperatura insieme erano un doppione, e la temperatura non si usa più.
 
+Un widget 2×2 occupa due colonne e due righe: può partire solo dagli slot 1, 2, 5 o 6. Un 2×1 non parte dall'ultima colonna (slot 4, 8, 12) e un 1×2 non parte dall'ultima riga (slot 9–12). Il backend rifiuta una griglia con slot sovrapposti, widget sconosciuti o widget ripetuti, con `400`, e tiene quella di prima.
+
 ### Widget predefiniti
 
 | Widget | Contenuto | Dimensioni minime |
@@ -169,7 +174,7 @@ Il formato analogico non ha bisogno di nessun dato in più: le lancette si calco
 
 L'orologio è al centro della Home, con il meteo in basso a destra, scritto sullo sfondo senza pannello. Non ha slot: è una pagina dedicata.
 
-## 7. Musica (previsto, vuoto)
+## 7. Musica (microbase backend)
 
 **Decisione definitiva: modo A.** La musica è locale nel backend, il suono esce dal tablet, il tablet legge il file via HTTP. Il backend è solo magazzino ed elenco. Niente MPD, niente Bluetooth, niente servizio di streaming, niente cloud.
 
@@ -185,15 +190,36 @@ Conseguenze, vincolanti:
 
 | Voce | Valore |
 | --- | --- |
-| Libreria | `/srv/lumenos/musica/`, MP3 e FLAC, con `elenco.json` generato all'avvio. Sul disco dati della VM, non sul disco di sistema |
+| Libreria | `/srv/lumenos/musica/`, MP3, FLAC, M4A, OGG e WAV, letta all'avvio e quando la cartella cambia. Sul disco dati, non sul disco di sistema |
+| Titolo e artista | Dal nome del file: `Banda - Aria.mp3` → artista `Banda`, titolo `Aria`. Il backend non legge i tag e non decodifica audio: la durata vale 0 finché non arriva dal tablet |
 | Endpoint | `GET /musica/elenco`, `GET /musica/brano/{id}` (con `Range`) |
-| Lettore | tablet, `just_audio` |
+| Lettore | tablet, `just_audio` (tappa 8, non ancora sul tablet) |
+| Backend | `GET /musica/elenco`, `GET /musica/brano/<id>` (Range), `POST /musica/play|pausa|brano`, `POST /musica/posizione` |
 | Comandi | play, pausa, avanti, indietro, volume 0–100, scelta della scaletta |
 | Stato | `stato.musica`: `brano`, `artista`, `in_riproduzione`, `posizione`, `durata` |
 
-Nella tappa attuale il modulo esiste come cartella con il solo stato `non_configurato`. La configurazione ha solo `\"musica\": {\"attiva\": false}`.
+Il modulo esiste e serve la sua `stato.musica` (`ok` con brano in corso, `non_configurato` se `musica.attiva` è falsa).
 
 I file li carica l'utente dal Mac con `rsync`, via SSH. Il tablet ASUS ha un jack da 3,5 mm: se le sue casse non bastano, si collega un altoparlante piccolo.
+
+## 7b. Videosorveglianza (base)
+
+**Decisione: foto singole, niente video continuo.** La fotocamera è sul tablet (frontale, ASUS P00C), il backend è solo magazzino e controllo. Il tablet scatta una foto JPEG alla volta e la manda al backend; il backend ne tiene **una sola**, `videosorveglianza/ultimo_frame.jpg`, sovrascritta a ogni scatto. Niente archivio, niente streaming, niente librerie nuove: la foto arriva dal canale nativo `com.lumenos.screen/videosorveglianza` in `MainActivity.kt` (Camera2, API 24 già presente).
+
+| Voce | Valore |
+| --- | --- |
+| Configurazione | `videosorveglianza.attiva` in `config.json` (riserva: `false`) è **solo lo stato di avvio**. Il pacchetto parte con `attiva: true`; da lì si accende e si spegne **dalla pagina del tablet** (privacy), mai dal file |
+| Accensione | `PUT /videosorveglianza/stato` con `{attiva, in_attesa}`; il tablet la chiede solo dopo aver ottenuto il permesso `CAMERA` sul tablet. Da spenta, foto e movimento danno `503` |
+| Test fotocamera | pulsante «Test fotocamera» nella pagina: scatta una foto e la mostra in anteprima; se la sorveglianza è accesa la manda anche al backend, da spenta resta solo sul tablet |
+| Foto | `POST /videosorveglianza/frame` (JPEG, max 2 MB): `200` se salvata, `400` se non è JPEG, `413` se troppo grande, `503` se spenta |
+| Ultimo frame | `GET /videosorveglianza/frame` (JPEG, `no-store`); `404` se non c'è ancora una foto |
+| Stato HTTP | `GET /videosorveglianza/stato`: `{stato, in_attesa, ultimo_frame, frame_totali, movimenti}` |
+| Movimento | il tablet confronta due foto consecutive (differenza media dei byte campionati) e segnala con `POST /videosorveglianza/movimento`; il backend conta e aggiorna lo stato, il telefono legge tutto da lì |
+| Stato WebSocket | `stato.videosorveglianza` come sopra; se il tablet riceve `spenta`, non manda foto |
+| Schermata tablet | tile «Videosorveglianza» nella tendina delle app, a tutto schermo come Meteo e Bridge: anteprima dell'ultimo frame dal backend, stato testuale, pulsante Accendi/Spegni |
+| Permesso | `android.permission.CAMERA` nel manifest; la finestra di sistema si mostra solo quando si accende dalla schermata. Se negato, niente forza: resta spenta |
+
+Limiti noti della base: il confronto per il movimento è volutamente semplice (byte JPEG campionati, non analisi dell'immagine) e la cadenza è decisa dalla schermata (uno scatto all'accensione, poi controllo ogni 10 s dell'anteprima). Il salvataggio periodico in attesa di movimento è il passo successivo, da decidere con la misura sul tablet vero.
 
 ## 8. Configurazione
 
@@ -239,11 +265,12 @@ Percorso nella VM: **`/srv/lumenos/config/config.json`**. Scritto **solo** dal t
     "versione": 1,
     "slot": [
       { "slot": 1, "widget": "orario", "dimensione": "2x1", "ordine": 1 },
-      { "slot": 5, "widget": "meteo", "dimensione": "1x2", "ordine": 2 },
-      { "slot": 9, "widget": "lumi", "dimensione": "2x2", "ordine": 3 }
+      { "slot": 3, "widget": "luci", "dimensione": "2x2", "ordine": 2 },
+      { "slot": 5, "widget": "meteo", "dimensione": "1x2", "ordine": 3 }
     ]
   },
   "musica": { "attiva": false },
+  "videosorveglianza": { "attiva": false },
   "rete": { "porta": 8080 }
 }
 ```
@@ -265,12 +292,11 @@ Base: `http://lumenos.local:8080` oppure `http://192.168.99.150:8080` (indirizzo
 | Metodo e percorso | Uso |
 | --- | --- |
 | `GET /salute` | `{\"app\":\"lumenos\",\"versione\":1}` senza token, per la scoperta |
-| `GET /stato` | tutto lo stato: ora, meteo, luci, aspetto, griglia, orologio Home, musica |
+| `GET /stato` | tutto lo stato: ora, meteo, luci, aspetto, griglia, orologio Home, musica, videosorveglianza |
 | `GET /stato/aspetto` | solo aspetto, per il tablet |
 | `GET /stato/griglia` | solo griglia, per il tablet |
 | `GET /stato/orologio_home` | solo orologio Home, per il tablet |
 | `GET /sfondo?v=<n>` | PNG sfocato 1280 × 800, con `ETag` = versione |
-| `GET /sfondo/frame/<n>` | frame di animazione (per sfondo animato), con `ETag` |
 | `GET /stream` | WebSocket: il backend manda lo stato a ogni cambio |
 | `POST /luci/gruppo` | `{\"acceso\": true, \"luminosita\": 40}` |
 | `POST /luci/{id}` | come sopra, per una luce |
@@ -279,6 +305,12 @@ Base: `http://lumenos.local:8080` oppure `http://192.168.99.150:8080` (indirizzo
 | `GET /musica/brano/{id}` | file audio, con `Range` |
 | `POST /musica/play`, `POST /musica/pausa`, `POST /musica/brano` | comandi del telefono, inoltrati al tablet |
 | `POST /musica/posizione` | **solo tablet**: `{\"id\":\"...\",\"posizione\":93,\"in_riproduzione\":true}` |
+| `GET /videosorveglianza/stato` | stato sorveglianza: `stato`, `in_attesa`, `ultimo_frame`, `frame_totali`, `movimenti` |
+| `GET /videosorveglianza/frame` | ultimo JPEG dal tablet, `404` se non c'è ancora |
+| `POST /videosorveglianza/frame` | **solo tablet**: foto JPEG (max 2 MB); `503` se spenta |
+| `PUT /videosorveglianza/stato` | accende o spegne: `{attiva, in_attesa}` |
+| `POST /videosorveglianza/movimento` | **solo tablet**: segnala un movimento rilevato |
+| `POST /luci/prova` | prova del bridge: rilegge la mappa, comanda le luci **una alla volta** (mai sul gruppo Hue) e le riporta com'erano; `200` con la sezione `luci` salvata, `503` se il bridge non risponde |
 
 ### Scrittura delle impostazioni (solo telefono)
 
@@ -287,9 +319,7 @@ Base: `http://lumenos.local:8080` oppure `http://192.168.99.150:8080` (indirizzo
 | `GET /config` | restituisce `config.json` |
 | `PUT /config` | sostituisce la configurazione, dopo la validazione |
 | `POST /sfondo` | immagine/video PNG/JPEG/MP4/WebM, max 8 MB; risposta con la nuova versione |
-| `POST /sfondo/sequenza` | per sequenza foto (D): più file in una richiesta |
 | `POST /prova` | comando di prova: accende e spegne una luce per verificare il bridge |
-| `GET /dispositivi` | elenco dei client collegati: tipo, ultimo contatto |
 | `PUT /griglia` | sostituisce la disposizione della griglia (widget, slot, dimensioni) |
 
 Il telefono non parla mai direttamente con il tablet. Tutto passa dal backend.

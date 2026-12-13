@@ -409,10 +409,10 @@ void main() {
     final client = ClienteFinto();
 
     expect(await client.collega(), isFalse);
-    await client.comando(Indirizzi.luci, {'gruppo': 'tutte', 'acceso': true});
+    await client.comando('/luci/gruppo', {'acceso': true});
 
     expect(client.coda, hasLength(1));
-    expect(client.coda.first.percorso, Indirizzi.luci);
+    expect(client.coda.first.percorso, '/luci/gruppo');
     expect(client.coda.first.corpo['acceso'], isTrue);
   });
 
@@ -609,6 +609,61 @@ void main() {
     expect(letto.orologio.formato, FormatoOrologio.verticale);
     expect(letto.orologio.ore24, isFalse);
     expect(letto.musica.volume, 25);
+  });
+
+  testWidgets('trascinare verso il basso chiude la tendina delle app',
+      (tester) async {
+    await avvia(tester);
+
+    await tester.dragFrom(const Offset(640, 700), const Offset(0, -520));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(CassettoApp), findsOneWidget);
+
+    // Niente X: basta il dito verso il basso.
+    await tester.dragFrom(const Offset(640, 260), const Offset(0, 260));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(CassettoApp), findsNothing);
+
+    await chiudiTimer(tester);
+  });
+
+  testWidgets('il bridge si apre a tutto schermo dalla tendina delle app',
+      (tester) async {
+    await avvia(tester);
+
+    await tester.dragFrom(const Offset(640, 700), const Offset(0, -520));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.tap(find.text('Bridge Hue'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Campi veri, non una scheda della misura di un widget.
+    expect(find.text('Indirizzo del bridge'), findsOneWidget);
+    expect(find.text('Nome utente del bridge'), findsOneWidget);
+
+    await chiudiTimer(tester);
+  });
+
+  testWidgets('la videosorveglianza si apre a tutto schermo dalla tendina',
+      (tester) async {
+    await avvia(tester);
+
+    await tester.dragFrom(const Offset(640, 700), const Offset(0, -520));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.tap(find.text('Videosorveglianza'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Fotocamera frontale del tablet, tramite il backend'), findsOneWidget);
+    expect(find.text('Accendi'), findsOneWidget);
+
+    await chiudiTimer(tester);
   });
 
   test('una copia rovinata non butta via il resto', () {

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'collegamento/cliente_backend.dart';
+import 'collegamento/configurazione_collegamento.dart';
 import 'schermate/tabs.dart';
 import 'stato/stato.dart';
 import 'tema/misure.dart';
@@ -20,8 +22,11 @@ Future<void> main() async {
   await Stato().caricaConfigurazione();
 
   Stato().avviaOrologio();
-  // Prova il backend. Oggi il client è finto e risponde "no": lo schermo
-  // resta "Backend scollegato", senza fingere niente.
+
+  // Indirizzo e token arrivano dal telefono (file /sdcard/lumenos.json).
+  // Senza backend lo schermo lo dice: non finge mai di essere collegato.
+  await ConfigurazioneCollegamento.carica();
+  Stato().cliente = ClienteWebSocket(base: () => Stato().dati);
   Stato().collega();
 
   runApp(const LumenosSchermo());

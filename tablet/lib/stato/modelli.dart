@@ -131,7 +131,6 @@ class Luci {
   final List<Luce> singole;
 
   bool get collegato => stato == 'ok';
-  bool get accesoQualcuna => singole.any((l) => l.acceso);
 
   Luci copyWith({
     bool? acceso,
@@ -359,6 +358,7 @@ class Musica {
     required this.posizione,
     required this.durata,
     this.volume = 60,
+    this.branoId = '',
   });
 
   final bool attiva;
@@ -371,15 +371,56 @@ class Musica {
   /// Volume dell'audio, 0–100 %. Lo cambia il centro di controllo.
   final int volume;
 
-  Musica copyWith({bool? inRiproduzione, Duration? posizione, int? volume}) =>
+  /// Id del brano nel backend: serve a chiedere la posizione giusta.
+  final String branoId;
+
+  Musica copyWith({bool? attiva, bool? inRiproduzione, Duration? posizione, int? volume, String? branoId}) =>
       Musica(
-        attiva: attiva,
+        attiva: attiva ?? this.attiva,
         brano: brano,
         artista: artista,
         inRiproduzione: inRiproduzione ?? this.inRiproduzione,
         posizione: posizione ?? this.posizione,
         durata: durata,
         volume: volume ?? this.volume,
+        branoId: branoId ?? this.branoId,
+      );
+}
+
+/// Videosorveglianza: stato dal backend, foto dal tablet.
+/// `spenta` = non attiva, `attiva` = il tablet sta mandando foto.
+@immutable
+class Videosorveglianza {
+  const Videosorveglianza({
+    this.stato = 'spenta',
+    this.inAttesa = false,
+    this.ultimoFrame = '',
+    this.frameTotali = 0,
+    this.movimenti = 0,
+  });
+
+  final String stato;
+  final bool inAttesa;
+  final String ultimoFrame;
+  final int frameTotali;
+  final int movimenti;
+
+  bool get attiva => stato == 'attiva';
+  bool get spenta => stato == 'spenta';
+
+  Videosorveglianza copyWith({
+    String? stato,
+    bool? inAttesa,
+    String? ultimoFrame,
+    int? frameTotali,
+    int? movimenti,
+  }) =>
+      Videosorveglianza(
+        stato: stato ?? this.stato,
+        inAttesa: inAttesa ?? this.inAttesa,
+        ultimoFrame: ultimoFrame ?? this.ultimoFrame,
+        frameTotali: frameTotali ?? this.frameTotali,
+        movimenti: movimenti ?? this.movimenti,
       );
 }
 
@@ -397,6 +438,7 @@ class StatoSchermo {
     required this.orologio,
     required this.aspetto,
     required this.musica,
+    this.videosorveglianza = const Videosorveglianza(),
     required this.backendRaggiungibile,
     required this.famiglia,
     required this.disposizione,
@@ -412,6 +454,7 @@ class StatoSchermo {
   final OrologioHome orologio;
   final Aspetto aspetto;
   final Musica musica;
+  final Videosorveglianza videosorveglianza;
   final bool backendRaggiungibile;
 
   /// Carattere scelto: `Inter`, `Manrope`, `Sora`.
@@ -433,6 +476,7 @@ class StatoSchermo {
     OrologioHome? orologio,
     Aspetto? aspetto,
     Musica? musica,
+    Videosorveglianza? videosorveglianza,
     bool? backendRaggiungibile,
     String? famiglia,
     String? disposizione,
@@ -448,6 +492,7 @@ class StatoSchermo {
       orologio: orologio ?? this.orologio,
       aspetto: aspetto ?? this.aspetto,
       musica: musica ?? this.musica,
+      videosorveglianza: videosorveglianza ?? this.videosorveglianza,
       backendRaggiungibile: backendRaggiungibile ?? this.backendRaggiungibile,
       famiglia: famiglia ?? this.famiglia,
       disposizione: disposizione ?? this.disposizione,

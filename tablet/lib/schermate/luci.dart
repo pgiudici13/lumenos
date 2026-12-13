@@ -7,6 +7,7 @@ import '../vetro/comparsa.dart';
 import '../vetro/pulsante_tondo.dart';
 import '../vetro/tocco.dart';
 import '../vetro/vetro.dart';
+import 'bridge.dart';
 
 /// Pagina Luci.
 ///
@@ -87,19 +88,32 @@ class _LuciPageState extends State<LuciPage> {
           height: Misure.slotA,
           child: Comparsa(
             indice: 3,
-            child: _BridgeTile(luci: luci),
+            child: _BridgeTile(
+              luci: luci,
+              onApri: _apriBridge,
+            ),
           ),
         ),
-        if (_individuali)
-          _costruisciIndividuali(luci),
+        if (_individuali) _costruisciIndividuali(luci),
       ],
     );
   }
 
+  /// Il bridge si apre come pagina intera sopra tutto: la route copre anche
+  /// l'intestazione della pagina Luci, quindi non resta niente sotto.
+  void _apriBridge() {
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        opaque: true,
+        transitionDuration: Stato().anim(const Duration(milliseconds: 260)),
+        pageBuilder: (context, animazione, secondaria) =>
+            BridgePagina(dati: widget.dati),
+      ),
+    );
+  }
+
   void _impostaColoreTutte(String colore) {
-    for (final luce in widget.dati.luci.singole) {
-      if (luce.colore != colore) Stato().impostaColoreLuce(luce.id, colore);
-    }
+    Stato().impostaColoreTutte(colore);
   }
 
   Widget _costruisciIndividuali(Luci luci) {
@@ -526,9 +540,10 @@ class _RigaLuce extends StatelessWidget {
 
 /// Stato del bridge Hue: non è un comando, è un dato.
 class _BridgeTile extends StatelessWidget {
-  const _BridgeTile({required this.luci});
+  const _BridgeTile({required this.luci, required this.onApri});
 
   final Luci luci;
+  final VoidCallback onApri;
 
   @override
   Widget build(BuildContext context) {
@@ -538,7 +553,10 @@ class _BridgeTile extends StatelessWidget {
     return Vetro(
       raggio: Raggi.pannello,
       piccolo: true,
-      child: Padding(
+      child: Tocco(
+        etichetta: 'Apri il collegamento al bridge',
+        onTocco: onApri,
+        child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -552,6 +570,8 @@ class _BridgeTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text('Bridge', style: Testi.didascalia(Colori.testo40)),
+                const Spacer(),
+                const Icon(Icons.chevron_right, size: 20, color: Colori.testo32),
               ],
             ),
             const Spacer(),
@@ -572,6 +592,7 @@ class _BridgeTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ],
+        ),
         ),
       ),
     );

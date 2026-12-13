@@ -1,0 +1,25 @@
+services:
+  lumenos:
+    build: .
+    image: lumenos:latest
+    restart: unless-stopped
+    # 512 MB per tutto il backend: il processo deve stare sotto 150 MB.
+    mem_limit: 512m
+    ports:
+      - "${LUMENOS_PORTA:-8080}:8080"
+    volumes:
+      - lumenos-dati:/srv/lumenos
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/salute"]
+      interval: 30s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  lumenos-dati:

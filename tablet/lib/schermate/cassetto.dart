@@ -8,15 +8,21 @@ import '../vetro/comparsa.dart';
 import '../vetro/pulsante_tondo.dart';
 import '../vetro/tocco.dart';
 import '../vetro/vetro.dart';
-import '../widget/dettaglio_luci.dart';
 import '../widget/dettaglio_meteo.dart';
+import 'bridge.dart';
+import 'videosorveglianza.dart';
 
 /// La tendina delle app, dallo scorrimento verso l'alto.
 ///
-/// In alto le app di LumenOS (meteo, luci, orologio, impostazioni), in basso
-/// una **cartella separata** con le app di Android: il tablet è un launcher,
-/// quindi servono anche quelle. Le app della cartella passano dal canale
-/// `MainActivity.kt`, non da una libreria in più.
+/// In alto le app di LumenOS (meteo, luci, bridge, videosorveglianza,
+/// orologio, impostazioni),
+/// in basso una **cartella separata** con le app di Android: il tablet è un
+/// launcher, quindi servono anche quelle. Le app della cartella passano dal
+/// canale `MainActivity.kt`, non da una libreria in più.
+///
+/// Le app di LumenOS si aprono **a tutto schermo**, non come schede delle
+/// dimensioni di un widget. Un trascinamento verso il basso chiude la pagina
+/// aperta; un altro chiude la tendina e torna alla Home.
 class CassettoApp extends StatefulWidget {
   const CassettoApp({
     super.key,
@@ -41,12 +47,46 @@ class CassettoApp extends StatefulWidget {
 }
 
 class _CassettoAppState extends State<CassettoApp> {
-  /// Che cosa è aperto sopra la tendina: `null`, `meteo` o `luci`.
+  /// Che cosa è aperto sopra la tendina: `null`, `meteo` o `bridge`.
   String? _dettaglio;
 
-  void _apri(String dettaglio) => setState(() => _dettaglio = dettaglio);
+  /// Quanto è stato trascinato verso il basso: sopra la soglia, si chiude.
+  /// Si contano i movimenti grezzi del dito (`Listener`), non il gesto: così
+  /// funziona anche se il trascinamento parte sopra una tile.
+  double _trascinato = 0;
+  double _ultimoY = 0;
 
-  void _chiudiDettaglio() => setState(() => _dettaglio = null);
+  void _apri(String dettaglio) {
+    _trascinato = 0;
+    setState(() => _dettaglio = dettaglio);
+  }
+
+  void _chiudiDettaglio() {
+    _trascinato = 0;
+    setState(() => _dettaglio = null);
+  }
+
+  void _giu(PointerDownEvent evento) {
+    _trascinato = 0;
+    _ultimoY = evento.position.dy;
+  }
+
+  void _muovi(PointerMoveEvent evento) {
+    final dy = evento.position.dy - _ultimoY;
+    _ultimoY = evento.position.dy;
+    if (dy > 0) _trascinato += dy;
+  }
+
+  void _su(PointerUpEvent evento) {
+    final giu = _trascinato > 90;
+    _trascinato = 0;
+    if (!giu) return;
+    if (_dettaglio != null) {
+      _chiudiDettaglio();
+    } else {
+      widget.onChiudi();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,147 +94,208 @@ class _CassettoAppState extends State<CassettoApp> {
 
     return Scaffold(
       backgroundColor: Colori.base,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: Colori.base,
-          gradient: RadialGradient(
-            center: Alignment(-0.8, -0.9),
-            radius: 1.5,
-            colors: [Color(0xFF12203A), Colori.base],
-          ),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Misure.margine,
-                32,
-                Misure.margine,
-                24,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _Intestazione(onChiudi: widget.onChiudi),
-                  const SizedBox(height: 26),
-                  Text(
-                    'App di LumenOS',
-                    style: Testi.didascalia(Colori.testo40),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      _AppTile(
-                        icona: Icons.cloud_outlined,
-                        nome: 'Meteo',
-                        nota: 'Cielo e temperature',
-                        onTocco: () => _apri('meteo'),
-                      ),
-                      const SizedBox(width: Misure.canalino),
-                      _AppTile(
-                        icona: Icons.lightbulb_outline,
-                        nome: 'Luci',
-                        nota: 'Le tre lampade',
-                        onTocco: () => _apri('luci'),
-                      ),
-                      const SizedBox(width: Misure.canalino),
-                      _AppTile(
-                        icona: Icons.schedule,
-                        nome: 'Orologio',
-                        nota: 'Formato e carattere',
-                        onTocco: () => widget.onImpostazioni(1),
-                      ),
-                      const SizedBox(width: Misure.canalino),
-                      _AppTile(
-                        icona: Icons.tune,
-                        nome: 'Impostazioni',
-                        nota: 'Aspetto, Home, sistema',
-                        onTocco: () => widget.onImpostazioni(0),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Misure.canalino),
-                  SizedBox(
-                    height: 168,
-                    child: _Cartella(
-                      accese: dati.luci.singole.where((l) => l.acceso).length,
-                      onVaiLuci: () => widget.onVaiPagina(2),
-                    ),
-                  ),
-                ],
-              ),
+      body: Listener(
+        onPointerDown: _giu,
+        onPointerMove: _muovi,
+        onPointerUp: _su,
+        onPointerCancel: (_) => _trascinato = 0,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: Colori.base,
+            gradient: RadialGradient(
+              center: Alignment(-0.8, -0.9),
+              radius: 1.5,
+              colors: [Color(0xFF12203A), Colori.base],
             ),
-            if (_dettaglio != null) _costruisciDettaglio(dati),
-          ],
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Misure.margine,
+                  32,
+                  Misure.margine,
+                  24,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _Intestazione(onChiudi: widget.onChiudi),
+                    const SizedBox(height: 22),
+                    Text(
+                      'App di LumenOS',
+                      style: Testi.didascalia(Colori.testo40),
+                    ),
+                    const SizedBox(height: 10),
+                    // Due righe da tre: con sei tile in una riga i nomi
+                    // («Videosorveglianza», «Impostazioni») si troncano.
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _AppTile(
+                            icona: Icons.cloud_outlined,
+                            nome: 'Meteo',
+                            nota: 'Cielo, vento, alba',
+                            onTocco: () => _apri('meteo'),
+                          ),
+                        ),
+                        const SizedBox(width: Misure.canalino),
+                        Expanded(
+                          child: _AppTile(
+                            icona: Icons.lightbulb_outline,
+                            nome: 'Luci',
+                            nota: 'Gruppo e singole',
+                            onTocco: () => widget.onVaiPagina(2),
+                          ),
+                        ),
+                        const SizedBox(width: Misure.canalino),
+                        Expanded(
+                          child: _AppTile(
+                            icona: Icons.router_outlined,
+                            nome: 'Bridge Hue',
+                            nota: 'Indirizzo e accesso',
+                            onTocco: () => _apri('bridge'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Misure.canalino),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _AppTile(
+                            icona: Icons.videocam_outlined,
+                            nome: 'Videosorveglianza',
+                            nota: 'Fotocamera frontale',
+                            onTocco: () => _apri('videosorveglianza'),
+                          ),
+                        ),
+                        const SizedBox(width: Misure.canalino),
+                        Expanded(
+                          child: _AppTile(
+                            icona: Icons.schedule,
+                            nome: 'Orologio',
+                            nota: 'Formato e carattere',
+                            onTocco: () => widget.onImpostazioni(1),
+                          ),
+                        ),
+                        const SizedBox(width: Misure.canalino),
+                        Expanded(
+                          child: _AppTile(
+                            icona: Icons.tune,
+                            nome: 'Impostazioni',
+                            nota: 'Aspetto, Home, sistema',
+                            onTocco: () => widget.onImpostazioni(0),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Misure.canalino),
+                    SizedBox(
+                      height: 150,
+                      child: _Cartella(
+                        accese:
+                            dati.luci.singole.where((l) => l.acceso).length,
+                        totale: dati.luci.singole.length,
+                      ),
+                    ),
+                    const Spacer(),
+                    Center(
+                      child: Text(
+                        'Trascina verso il basso per tornare alla Home',
+                        style: Testi.didascalia(Colori.testo32),
+                        maxLines: 1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_dettaglio != null) _costruisciDettaglio(dati),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _costruisciDettaglio(StatoSchermo dati) {
-    final meteo = _dettaglio == 'meteo';
-    // Le schede hanno la misura di un numero intero di tile, come i widget.
-    const larghezza = Misure.slotL * 3 + Misure.canalino * 2;
-    final altezza = meteo
-        ? Misure.slotA * 3 + Misure.canalino * 2
-        : Misure.slotA * 2 + Misure.canalino;
+    if (_dettaglio == 'videosorveglianza') {
+      return Positioned.fill(
+        child: VideosorveglianzaPagina(dati: dati, onChiudi: _chiudiDettaglio),
+      );
+    }
+    if (_dettaglio == 'bridge') {
+      return Positioned.fill(
+        child: BridgePagina(dati: dati, onChiudi: _chiudiDettaglio),
+      );
+    }
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _chiudiDettaglio,
-          child: const ColoredBox(color: Color(0x99000000)),
+    return Positioned.fill(
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Colori.base,
+          gradient: RadialGradient(
+            center: Alignment(-0.7, -0.9),
+            radius: 1.4,
+            colors: [Color(0xFF12203A), Colori.base],
+          ),
         ),
-        Center(
-          child: SizedBox(
-            width: larghezza,
-            height: altezza,
-            child: Vetro(
-              raggio: Raggi.blocco,
-              opaco: true,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(26, 20, 26, 26),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Misure.margine,
+            28,
+            Misure.margine,
+            24,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 64,
+                child: Row(
                   children: [
-                    SizedBox(
-                      height: 72,
-                      child: Row(
-                        children: [
-                          PulsanteTondo(
-                            icona: Icons.close,
-                            diametro: 48,
-                            etichetta: 'Chiudi',
-                            onTocco: _chiudiDettaglio,
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Text(
-                              meteo ? 'Meteo' : 'Luci',
-                              style: Testi.etichetta(Colori.testo92)
-                                  .copyWith(height: 1.1),
-                              maxLines: 1,
-                            ),
-                          ),
-                        ],
-                      ),
+                    PulsanteTondo(
+                      icona: Icons.arrow_downward,
+                      diametro: 52,
+                      etichetta: 'Torna alle app',
+                      onTocco: _chiudiDettaglio,
                     ),
-                    const SizedBox(height: 18),
-                    Expanded(
-                      child: meteo
-                          ? DettaglioMeteo(dati: dati)
-                          : DettaglioLuci(dati: dati),
+                    const SizedBox(width: 20),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Meteo',
+                          style: Testi.numero(44, colore: Colori.testo92)
+                              .copyWith(fontWeight: FontWeight.w300),
+                          maxLines: 1,
+                        ),
+                        Text(
+                          '${dati.luogo} · dal backend, ogni 12 minuti',
+                          style: Testi.didascalia(Colori.testo40),
+                          maxLines: 1,
+                        ),
+                      ],
+                    ),
+                    const Spacer(),
+                    Text(
+                      'Trascina in basso per chiudere',
+                      style: Testi.didascalia(Colori.testo32),
+                      maxLines: 1,
                     ),
                   ],
                 ),
               ),
-            ),
+              const SizedBox(height: 24),
+              Expanded(
+                child: Comparsa(child: DettaglioMeteo(dati: dati)),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -265,8 +366,7 @@ class _AppTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: Misure.slotL,
-      height: Misure.slotA,
+      height: 150,
       child: Comparsa(
         child: Vetro(
           raggio: Raggi.pannello,
@@ -274,11 +374,11 @@ class _AppTile extends StatelessWidget {
             etichetta: 'Apri $nome',
             onTocco: onTocco,
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icona, size: 44, color: Colori.testo64),
+                  Icon(icona, size: 40, color: Colori.testo64),
                   const Spacer(),
                   Text(
                     nome,
@@ -305,12 +405,10 @@ class _AppTile extends StatelessWidget {
 
 /// La cartella delle app di Android: separata, con il suo pannello.
 class _Cartella extends StatelessWidget {
-  const _Cartella({required this.accese, required this.onVaiLuci});
+  const _Cartella({required this.accese, required this.totale});
 
   final int accese;
-
-  /// Resta per la riga di stato: quante luci sono accese adesso.
-  final VoidCallback onVaiLuci;
+  final int totale;
 
   @override
   Widget build(BuildContext context) {
@@ -318,7 +416,7 @@ class _Cartella extends StatelessWidget {
       ('Impostazioni Android', 'impostazioni'),
       ('Wi-Fi', 'wifi'),
       ('Schermo', 'display'),
-      ('Info tablet', 'info'),
+      ('Info', 'info'),
     ];
 
     return Comparsa(
@@ -326,9 +424,10 @@ class _Cartella extends StatelessWidget {
       child: Vetro(
         raggio: Raggi.pannello,
         opaco: true,
-        child: Padding(
+                  child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -345,32 +444,26 @@ class _Cartella extends StatelessWidget {
                   ),
                   const Spacer(),
                   Text(
-                    '$accese di 3 luci accese',
+                    '$accese di $totale accese',
                     style: Testi.didascalia(Colori.testo32),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  for (final (nome, chiave) in app)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 12),
-                      child: _PillolaApp(
-                        nome: nome,
-                        onTocco: () => SistemaAndroid.apri(chiave),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (nome, chiave) in app)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: _PillolaApp(
+                          nome: nome,
+                          onTocco: () => SistemaAndroid.apri(chiave),
+                        ),
                       ),
-                    ),
-                  const Spacer(),
-                  Flexible(
-                    child: Text(
-                      'Il tablet è un launcher',
-                      style: Testi.didascalia(Colori.testo32),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),

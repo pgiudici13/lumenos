@@ -78,7 +78,7 @@ Al primo avvio il backend accetta un'associazione per 10 minuti. L'app:
 1. chiama `POST /associa` senza token;
 2. riceve il token una volta sola e lo salva nel keystore Android;
 3. genera un **codice QR** con `{\"url\":\"http://192.168.99.150:8080\",\"token\":\"...\"}` da mostrare al tablet;
-4. mostra \"Schermo collegato\" quando il tablet compare in `GET /dispositivi`.
+4. mostra \"Schermo collegato\" quando la scoperta lo trova (la rotta `GET /dispositivi` è prevista, non ancora scritta).
 
 Se il QR non è possibile, il telefono mostra gli stessi due valori in chiaro, da copiare a mano.
 
@@ -120,7 +120,7 @@ Mostra:
 - luminosità: cursore 10–100 %;
 - riduci movimento: toggle.
 
-Il telefono carica il file scelto con `POST /sfondo` (o `POST /sfondo/sequenza` per sequenza foto). Il backend risponde con la nuova versione. Il tablet riceve la versione via WebSocket e fa cross-fade.
+Il telefono carica il file scelto con `POST /sfondo`. Il backend risponde con la nuova versione. Il tablet riceve la versione via WebSocket e fa cross-fade. (La sequenza foto è prevista più avanti.)
 
 ## Confini fra i tre pezzi (telefono)
 

@@ -28,6 +28,7 @@ Non inventare valori: sono già scritti.
 | Come il tablet parlerà con il backend | `tablet/lib/collegamento/cliente_backend.dart` |
 | Moduli, dati, API, WebSocket, file di configurazione | `docs/FUNZIONI.md` |
 | Framework del backend, struttura, regole di costruzione | `docs/BACKEND.md` |
+| Piano del backend, dodici passi della tappa 3 | `docs/PIANO-BACKEND.md` |
 | Installazione della VM, ADB del tablet, mappa della rete, limiti | `docs/PIATTAFORMA.md` |
 | App del telefono, scoperta del backend, testi di errore | `docs/APP_TELEFONO.md` |
 | Ordine del lavoro e verifiche | `docs/ROADMAP.md` |
@@ -36,9 +37,9 @@ Non inventare valori: sono già scritti.
 
 - Tablet: ASUS P00C, Android 7.0 API 24, `arm64-v8a`, **1280 × 800 px a 160 dpi** (1 dp = 1 px), 59,99 Hz, 2 GB di RAM. Seriale ADB `G6NPCV0169543SZ`. In uso sta su un alimentatore 5 V / 2 A; il cavo USB al PC serve solo per installare.
 - Telefono: Samsung Galaxy S26, Android 16, One UI 8.5, 1080 × 2340.
-- Mini PC: **Linux, sempre acceso**. Architettura **da verificare** con `uname -m` dentro la VM (`aarch64` o `x86_64`): non scrivere un valore prima di averlo letto.
-- VM del backend: Debian 13 minimale, 2 vCPU, 2 GB di RAM, Incus come hypervisor.
-- Rete: `192.168.99.0/24`, gateway `.1` (router virtuale, sempre acceso). Backend previsto su `.150`, riservato al MAC `00:16:3e:99:01:50`. Bridge Hue: esiste, IP non ancora noto.
+- Mini PC: **Linux, sempre acceso**. Architettura **da verificare** con `uname -m` (`aarch64` o `x86_64`): non scrivere un valore prima di averlo letto.
+- Container del backend: Debian 13 minimale, Docker, 2 vCPU, **512 MB di RAM**, processo sotto 150 MB.
+- Rete: `192.168.99.0/24`, gateway `.1` (router virtuale, sempre acceso). Backend previsto su `.150`, riservato al MAC della scheda del mini PC. Bridge Hue: esiste, IP non ancora noto.
 - Le misure di dettaglio sono in `docs/PIATTAFORMA.md`.
 
 ## Regole di lavoro
@@ -75,6 +76,8 @@ cd telefono && flutter build apk --release
 
 Il comando ADB è `/opt/homebrew/bin/adb`. Un solo tablet è collegato: nessun `-s` necessario, ma se ne compaiono due, usare il seriale.
 
+L'SDK Dart su questo Mac è dentro Flutter: `export PATH=/tmp/flutter-sdk/flutter/bin:$PATH` (Dart 3.14.3).
+
 ## Come si verifica
 
 Il controllo minimo per ogni modifica:
@@ -99,6 +102,7 @@ Le verifiche di tappa sono in `docs/ROADMAP.md`. Ogni tappa finisce con le sue m
 - Non usare `WRITE_SETTINGS` sul tablet: la luminosità è quella della finestra.
 - La versione a schermo si cambia in un posto solo: `lib/versione.dart`. Non scriverla a mano nelle schermate.
 - Non aprire app di Android con una libreria: c'è già il canale del sistema in `MainActivity.kt`.
+- Non impostare PIN, sequenza o password sul tablet: il blocco sicuro non si toglie. La Home sta sopra la schermata di blocco con `FLAG_SHOW_WHEN_LOCKED` e `FLAG_DISMISS_KEYGUARD`.
 - La luminosità non si abbassa da sola: nessun timer di attenuazione e nessun sensore di luce.
 - Le scelte dell'utente stanno in `files/config_locale.json` (canale `com.lumenos.screen/dati`), mai in una libreria di preferenze. Ogni campo nuovo va aggiunto a `esporta`/`importa` in `lib/salvataggio/copia_configurazione.dart`, con un valore di riserva.
 - Un aggiornamento non deve cancellare i dati: provare sempre con `adb install -r`, mai con `adb uninstall`.
@@ -112,8 +116,10 @@ La **tendina delle app** (scorrimento verso l'alto) mostra le app di LumenOS e l
 
 Le **scelte restano** dopo un aggiornamento: sono in `files/config_locale.json`, nella memoria privata dell'app, lette da `Stato.caricaConfigurazione()` prima di `runApp` e scritte 400 ms dopo ogni cambio (canale `com.lumenos.screen/dati`, nessuna libreria). Lo schermo non si abbassa da solo e non ha la luminosità automatica: conta solo il cursore.
 
-**Tappa 3 e 4 non fatte**: la cartella `backend/` contiene solo `README.md`, la cartella `telefono/` è vuota. Il tablet legge ancora `lib/dati_finti.dart`.
+**Tappa 3 chiusa, tappa 4 aperta**: il backend ha tutti i passi del piano (scheletro, stato con `seq` e fotografia su disco, WebSocket, orologio, configurazione, meteo, luci Hue, sfondo statico, griglia, musica, token), 71 test verdi (backend, `dart test`) e 31 test verdi (tablet, `flutter test`), container Docker da 4,4 MB di RAM, `/stato` in 1,5 ms. Il tablet usa `ClienteWebSocket` e mostra i dati veri del backend; `lib/dati_finti.dart` resta solo come base di prova e per i test. La cartella `telefono/` ha `API.md` e `README.md`, nessun codice.
 
-Il collegamento è **pronto ma spento**: `lib/collegamento/cliente_backend.dart` tiene `Indirizzi` e l'interfaccia `ClienteBackend` (`collega`, `stati`, `comando`, `chiudi`). Il client di oggi è `ClienteFinto`: nessuna rete, `collega` risponde "no", i comandi restano in `coda`. La tappa 3 scrive `ClienteWebSocket` e nient'altro cambia. Il tablet manda i comandi delle luci (`PUT /luci`) al backend e **non** parla mai con Hue.
+Il collegamento è reale: `ClienteWebSocket` in `lib/collegamento/cliente_backend.dart` (stato dal WebSocket, comandi HTTP), `ClienteFinto` resta per i test. L'indirizzo predefinito 192.168.99.150 in `ConfigurazioneCollegamento.predefinita` è solo la riserva quando manca `/sdcard/lumenos.json`: il valore vero arriva dal telefono. Il tablet manda i comandi delle luci (`PUT /luci`) al backend e **non** parla mai con Hue.
 
-Aperto: architettura del mini PC (`uname -m`), IP del bridge Hue, formato e quantità dei file musicali.
+La **videosorveglianza** (base) è in `backend/lib/modulo_videosorveglianza.dart` e `tablet/lib/videosorveglianza/`: foto singole dalla fotocamera frontale via Camera2 nel canale `com.lumenos.screen/videosorveglianza` di `MainActivity.kt`, permesso `CAMERA`, schermata a tutto schermo dalla tendina. `videosorveglianza.attiva: true` nel pacchetto è lo stato di avvio; accensione e spegnimento si comandano dalla pagina del tablet. La prova del bridge (`POST /luci/prova`) non usa mai il gruppo Hue: manda i comandi luce per luce e salva la mappa id+nome in configurazione. Dettagli in `docs/FUNZIONI.md` §7b.
+
+Aperto: installazione dell'SDK Dart sul Mac (oggi manca), architettura del mini PC (`uname -m`), IP del bridge Hue, formato e quantità dei file musicali. Il backend gira in un **container da 512 MB**, non in una VM da 2 GB.

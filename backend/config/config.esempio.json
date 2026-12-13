@@ -1,0 +1,46 @@
+{
+  "versione": 1,
+  "orologio": {
+    "fuso": "Europe/Rome",
+    "anno": false,
+    "dimensione_home": 176,
+    "peso_home": 200,
+    "colore_home": "#F2F4F6",
+    "allineamento_home": "centro"
+  },
+  "meteo": {
+    "latitudine": 45.1847,
+    "longitudine": 9.1582,
+    "luogo": "Pavia",
+    "intervallo_minuti": 12
+  },
+  "luci": {
+    "bridge_ip": "",
+    "bridge_porta": 80,
+    "bridge_username": "",
+    "gruppo_id": "",
+    "gruppo_nome": "Dietro lo schermo",
+    "luci": [],
+    "intervallo_stato_secondi": 10
+  },
+  "aspetto": {
+    "sfondo": "",
+    "forma": "16:10",
+    "versione_sfondo": 0,
+    "luminosita_schermo": 70,
+    "riduci_movimento": false
+  },
+  "griglia": {
+    "versione": 0,
+    "slot": []
+  },
+  "musica": {
+    "attiva": false
+  },
+  "rete": {
+    "porta": 8080
+  },
+  "videosorveglianza": {
+    "attiva": true
+  }
+}

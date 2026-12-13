@@ -1,6 +1,6 @@
 # Backend
 
-Il backend è un programma **Dart 3** che gira in una macchina virtuale Linux su un mini PC. Non ha interfaccia: aspetta richieste HTTP, tiene aperto un WebSocket e lavora con timer.
+Il backend è un programma **Dart 3** che gira in un **container Linux da 512 MB** su un mini PC. Non ha interfaccia: aspetta richieste HTTP, tiene aperto un WebSocket e lavora con timer. Il processo deve stare sotto **150 MB** di RAM: le regole che ne seguono sono in `PIANO-BACKEND.md`.
 
 ## Framework: `shelf`
 
@@ -57,10 +57,10 @@ Le rotte, i messaggi e il file di configurazione sono in `FUNZIONI.md`. In sinte
 | Gruppo | Rotte |
 | --- | --- |
 | Salute e scoperta | `GET /salute` |
-| Lettura | `GET /stato`, `GET /stato/aspetto`, `GET /stato/griglia`, `GET /stato/orologio_home`, `GET /sfondo`, `GET /sfondo/frame/<n>`, `GET /stream` |
+| Lettura | `GET /stato`, `GET /stato/aspetto`, `GET /stato/griglia`, `GET /stato/orologio_home`, `GET /sfondo`, `GET /stream`, `GET /musica/elenco`, `GET /musica/brano/<id>` |
 | Luci | `POST /luci/gruppo`, `POST /luci/{id}`, `POST /prova` |
 | Meteo | `POST /meteo/aggiorna` |
-| Impostazioni | `GET /config`, `PUT /config`, `POST /sfondo`, `POST /sfondo/sequenza`, `GET /dispositivi` |
+| Impostazioni | `GET /config`, `PUT /config`, `PUT /luci/bridge`, `POST /sfondo` |
 | Griglia | `PUT /griglia` (solo telefono) |
 | Musica | `GET /musica/elenco`, `GET /musica/brano/{id}`, `POST /musica/play`, `POST /musica/pausa`, `POST /musica/brano`, `POST /musica/posizione` |
 | Associazione | `POST /associa` |
@@ -85,18 +85,19 @@ Le rotte, i messaggi e il file di configurazione sono in `FUNZIONI.md`. In sinte
 
 ## Compilare e aggiornare
 
-Dal Mac:
+Con Docker, dal Mac o direttamente sul mini PC:
 
 ```bash
 cd backend
 dart pub get
 dart analyze
-dart compile exe --target-os=linux --target-arch=arm64 bin/lumenos.dart -o build/lumenos
-scp build/lumenos vm:/tmp/lumenos
-ssh vm 'sudo install -m 755 /tmp/lumenos /opt/lumenos/lumenos && sudo systemctl restart lumenos'
+dart test
+
+# container per la macchina dell'altra architettura (compila dentro l'immagine)
+docker compose up -d --build
 ```
 
-L'architettura si legge con `uname -m` dentro la VM: `aarch64` → `--target-arch=arm64`, `x86_64` → `--target-arch=x64`. Se il cross-compile dovesse fallire, si compila dentro la VM installando Dart con il repository `apt` ufficiale.
+Il `Dockerfile` compila con `dart compile exe` dentro l'immagine: nessun cross-compile a mano. Per una prova locale senza container: `dart run bin/lumenos.dart --config config/config.esempio.json --porta 8080`. Su questo Mac l'SDK Dart è in `/tmp/flutter-sdk/flutter/bin`.
 
 ## Cosa non fa il backend
 
